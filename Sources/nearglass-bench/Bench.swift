@@ -1,0 +1,71 @@
+import AppKit
+import Nearglass
+import QuartzCore
+
+@main
+enum Bench {
+    private static let warmUp = 2.0
+
+    @MainActor
+    static func main() async {
+        do {
+            let options = try Options(Array(CommandLine.arguments.dropFirst()))
+            NSApplication.shared.setActivationPolicy(.accessory)
+            try await run(options)
+        } catch {
+            FileHandle.standardError.write(Data("\(error)\n".utf8))
+            exit(1)
+        }
+    }
+
+    @MainActor
+    private static func run(_ options: Options) async throws {
+        let window = ClockWindow(size: options.size, isCalm: options.isCalm)
+        defer { window.close() }
+
+        var configuration = ScreenHost.Configuration(isAdvertised: false)
+        configuration.capture.maximumDimension = options.maximumDimension
+        if !options.hasFlow { configuration.flow = .init(bitrate: 20_000_000...20_000_000, framesInFlight: 10_000...10_000) }
+        let key = SharedKey.random()
+        let host = ScreenHost(source: .ownWindow(window.windowID), security: .key(key), configuration: configuration)
+        let hosting = Task { try await host.run() }
+        defer { hosting.cancel() }
+
+        guard let port = await listeningPort(of: host) else { return try await hosting.value }
+        let link = try SlowLink(to: port)
+        let address = HostAddress.host("127.0.0.1", port: options.linkMegabits == nil ? port : try await link.start())
+
+        let sink = MeasuringSink(pointSize: options.size)
+        let viewer = ScreenViewer(security: .key(key), name: "bench", sink: sink)
+        let viewing = Task { try await viewer.stream(from: address) }
+        defer { viewing.cancel() }
+
+        try await Task.sleep(for: .seconds(warmUp))
+        guard case .streaming(let screen) = viewer.state else {
+            // Either it has failed, which is thrown here, or no picture came.
+            viewing.cancel()
+            return try await viewing.value
+        }
+        let start = CACurrentMediaTime(), drawnBefore = window.drawnFrames
+        if let megabits = options.linkMegabits {
+            try await Task.sleep(for: .seconds(options.seconds / 3))
+            link.limit(megabits: megabits)
+            try await Task.sleep(for: .seconds(options.seconds / 3))
+            link.limit(megabits: nil)
+            try await Task.sleep(for: .seconds(options.seconds / 3))
+        } else {
+            try await Task.sleep(for: .seconds(options.seconds))
+        }
+        let end = CACurrentMediaTime()
+        let report = Report(
+            options: options, screen: screen, start: start, end: end,
+            drawnFrames: window.drawnFrames - drawnBefore, frames: sink.frames.filter { $0.time >= start && $0.time <= end })
+        print(report.text)
+        if let csv = options.csv { try report.csv.write(toFile: csv, atomically: true, encoding: .utf8) }
+    }
+
+    private static func listeningPort(of host: ScreenHost) async -> UInt16? {
+        for await case .listening(let port) in host.events { return port }
+        return nil
+    }
+}
