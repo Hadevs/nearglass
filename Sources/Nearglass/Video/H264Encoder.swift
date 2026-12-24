@@ -159,10 +159,11 @@ public final class H264Encoder: @unchecked Sendable {
 
     /// The first encoder of a process can take seconds to start. This gets it over with
     /// before the first viewer comes.
-    static func warmUp() {
-        Task.detached(priority: .utility) {
-            _ = try? H264Encoder(size: PixelSize(width: 640, height: 360), framesPerSecond: 60, bitrate: 1_000_000) { _ in }
-        }
+    static func warmUp() { _ = warmth }
+
+    /// Runs once. On a queue, because it blocks its thread and Swift has only a few of those.
+    private static let warmth: Void = DispatchQueue.global(qos: .utility).async {
+        _ = try? H264Encoder(size: PixelSize(width: 640, height: 360), framesPerSecond: 60, bitrate: 1_000_000) { _ in }
     }
 
     private static func makeSession(for size: PixelSize) throws -> (VTCompressionSession, isLowLatency: Bool) {
