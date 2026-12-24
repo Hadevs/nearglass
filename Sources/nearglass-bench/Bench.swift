@@ -22,6 +22,8 @@ enum Bench {
 
     @MainActor
     private static func run(_ options: Options) async throws {
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical, .idleDisplaySleepDisabled], reason: "measuring")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         let window = ClockWindow(size: options.size, isCalm: options.isCalm)
         defer { window.close() }
 
@@ -48,10 +50,10 @@ enum Bench {
             if case .failed = viewer.state { return try await viewing.value }
             try await Task.sleep(for: .milliseconds(5))
         }
-        print("start     first frame after \(Int(connecting.duration(to: .now) / .milliseconds(1))) ms")
+        print("start       first frame after \(Int(connecting.duration(to: .now) / .milliseconds(1))) ms")
         try await Task.sleep(for: warmUp)
         guard case .streaming(let screen) = viewer.state else { return try await viewing.value }
-        let start = CACurrentMediaTime(), drawnBefore = window.drawnFrames
+        let start = CACurrentMediaTime()
         if let megabits = options.linkMegabits {
             try await Task.sleep(for: .seconds(options.seconds / 3))
             link.limit(megabits: megabits)
@@ -64,9 +66,12 @@ enum Bench {
         let end = CACurrentMediaTime()
         let report = Report(
             options: options, screen: screen, start: start, end: end,
-            drawnFrames: window.drawnFrames - drawnBefore, frames: sink.frames.filter { $0.time >= start && $0.time <= end })
+            draws: window.draws.filter { $0 >= start && $0 <= end }, frames: sink.frames.filter { $0.time >= start && $0.time <= end })
         print(report.text)
         if let csv = options.csv { try report.csv.write(toFile: csv, atomically: true, encoding: .utf8) }
+        guard report.longestPause < 0.1 else {
+            throw UsageError(description: "The system did not draw the window all the time, so the clock stood still and the ages are wrong. Run it again.")
+        }
     }
 
     private static func listeningPort(of host: ScreenHost) async -> UInt16? {

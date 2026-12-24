@@ -11,7 +11,8 @@ final class ClockWindow: NSObject {
     private var link: CADisplayLink?
     private var offset: CGFloat = 0
 
-    private(set) var drawnFrames = 0
+    /// When the clock was drawn.
+    private(set) var draws: [CFTimeInterval] = []
     var windowID: CGWindowID { CGWindowID(window.windowNumber) }
 
     init(size: CGSize, isCalm: Bool) {
@@ -49,7 +50,8 @@ final class ClockWindow: NSObject {
         super.init()
         window.contentView = view
         window.orderFrontRegardless()
-        link = view.displayLink(target: self, selector: #selector(draw))
+        // The link of the view would stop as soon as other windows cover all of it.
+        link = (window.screen ?? NSScreen.main)?.displayLink(target: self, selector: #selector(draw))
         link?.add(to: .main, forMode: .common)
     }
 
@@ -59,7 +61,7 @@ final class ClockWindow: NSObject {
     }
 
     @objc private func draw() {
-        let ticks = Clock.ticks(at: CACurrentMediaTime())
+        let now = CACurrentMediaTime(), ticks = Clock.ticks(at: now)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (row, cells) in cells.enumerated() {
@@ -72,7 +74,7 @@ final class ClockWindow: NSObject {
             page.position = CGPoint(x: 0, y: -offset)
         }
         CATransaction.commit()
-        drawnFrames += 1
+        draws.append(now)
     }
 
     /// Twice the same page on top of each other, so that it can scroll for ever.
