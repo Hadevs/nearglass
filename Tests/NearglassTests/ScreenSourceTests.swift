@@ -23,6 +23,15 @@ struct ScreenSourceTests {
         window.ignoresMouseEvents = true
         window.isReleasedWhenClosed = false
         window.backgroundColor = .systemTeal
+        // Something small that always moves. In a virtual machine the first picture of a still
+        // window sometimes does not come.
+        let blinker = NSView(frame: CGRect(x: 0, y: 0, width: 8, height: 8))
+        blinker.wantsLayer = true
+        blinker.layer?.backgroundColor = .white
+        let blinking = CABasicAnimation(keyPath: "opacity")
+        (blinking.fromValue, blinking.toValue, blinking.duration, blinking.repeatCount) = (1, 0, 0.5, .infinity)
+        blinker.layer?.add(blinking, forKey: nil)
+        window.contentView?.addSubview(blinker)
         window.orderFrontRegardless()
         return window
     }
