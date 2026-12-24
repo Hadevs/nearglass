@@ -1,0 +1,458 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1C60B1095D63B1099400516B /* ViewerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B1DE8AA266367EBF2206BF5 /* ViewerApp.swift */; };
+		35A07A31B99200CD2CFBF77A /* Nearglass in Frameworks */ = {isa = PBXBuildFile; productRef = 40F6C1D1FDFFB70986DB2BA8 /* Nearglass */; };
+		4EABAB4128BEACEF8B1CE4A8 /* Nearglass in Frameworks */ = {isa = PBXBuildFile; productRef = D0A13F6EAA08B55D6530F770 /* Nearglass */; };
+		656230B32A02316FBA49A436 /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B613947186B4FCAB165650 /* Touch.swift */; };
+		66B3499DDEC6158BAE7B658D /* PondView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 291B0E1ED7AA5945402C99CD /* PondView.swift */; };
+		685F6F5383C83760AFBCDC96 /* Sharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA666219167FAAA0888D948C /* Sharing.swift */; };
+		6D6F8DBA0E2D67D0ED3B4947 /* ControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50DF84B33760DDECD17F80C5 /* ControlsView.swift */; };
+		81DAAC4F5511AE7E0A32B539 /* HostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F6EADB73AEB4917C2BE2FB8 /* HostApp.swift */; };
+		A193DA55BD602E502DAE955E /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B613947186B4FCAB165650 /* Touch.swift */; };
+		E190FE2CAE07BD642B741374 /* WatchingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 084EB82FEB5C75482A0AC20E /* WatchingView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		084EB82FEB5C75482A0AC20E /* WatchingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchingView.swift; sourceTree = "<group>"; };
+		291B0E1ED7AA5945402C99CD /* PondView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PondView.swift; sourceTree = "<group>"; };
+		3F6EADB73AEB4917C2BE2FB8 /* HostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostApp.swift; sourceTree = "<group>"; };
+		50DF84B33760DDECD17F80C5 /* ControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsView.swift; sourceTree = "<group>"; };
+		5B1DE8AA266367EBF2206BF5 /* ViewerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerApp.swift; sourceTree = "<group>"; };
+		B03F9B5193F7F61AA9EC1692 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B7B613947186B4FCAB165650 /* Touch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Touch.swift; sourceTree = "<group>"; };
+		BB11CEB327C3B1378CDDD786 /* Host.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Host.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C412BE2178FAAB9C7810FFDD /* Viewer.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Viewer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA666219167FAAA0888D948C /* Sharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sharing.swift; sourceTree = "<group>"; };
+		CE3A2683148A287ADAF2BDD7 /* Nearglass */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Nearglass; path = ..; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C13A3BE649899ACBCB444289 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EABAB4128BEACEF8B1CE4A8 /* Nearglass in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F107D0071FE4C96C8A0C0D89 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35A07A31B99200CD2CFBF77A /* Nearglass in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3FDBCEEB7C4C53F0545FC427 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB11CEB327C3B1378CDDD786 /* Host.app */,
+				C412BE2178FAAB9C7810FFDD /* Viewer.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6167148BD3F8C552BF0AF3DF /* Viewer */ = {
+			isa = PBXGroup;
+			children = (
+				B03F9B5193F7F61AA9EC1692 /* Info.plist */,
+				5B1DE8AA266367EBF2206BF5 /* ViewerApp.swift */,
+				084EB82FEB5C75482A0AC20E /* WatchingView.swift */,
+			);
+			path = Viewer;
+			sourceTree = "<group>";
+		};
+		7B77A15D6BEFF2508631FDBE /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				B7B613947186B4FCAB165650 /* Touch.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		7E899D0C531F0E3FE49D97BB /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				CE3A2683148A287ADAF2BDD7 /* Nearglass */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		917AF7682D6A0364B219859C /* Host */ = {
+			isa = PBXGroup;
+			children = (
+				50DF84B33760DDECD17F80C5 /* ControlsView.swift */,
+				3F6EADB73AEB4917C2BE2FB8 /* HostApp.swift */,
+				291B0E1ED7AA5945402C99CD /* PondView.swift */,
+				CA666219167FAAA0888D948C /* Sharing.swift */,
+			);
+			path = Host;
+			sourceTree = "<group>";
+		};
+		AFDB1EA82615CFDF02CE1D4D = {
+			isa = PBXGroup;
+			children = (
+				917AF7682D6A0364B219859C /* Host */,
+				7E899D0C531F0E3FE49D97BB /* Packages */,
+				7B77A15D6BEFF2508631FDBE /* Shared */,
+				6167148BD3F8C552BF0AF3DF /* Viewer */,
+				3FDBCEEB7C4C53F0545FC427 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9B04B5AD8FB0C2F639D28647 /* Host */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD63237847B6B9CADC7389FF /* Build configuration list for PBXNativeTarget "Host" */;
+			buildPhases = (
+				168029DC05CBE43FEA576C70 /* Sources */,
+				C13A3BE649899ACBCB444289 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Host;
+			packageProductDependencies = (
+				D0A13F6EAA08B55D6530F770 /* Nearglass */,
+			);
+			productName = Host;
+			productReference = BB11CEB327C3B1378CDDD786 /* Host.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B42D458A0F90D1FB5F5CDF6E /* Viewer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DC19FC3E61A47EF985EA44A3 /* Build configuration list for PBXNativeTarget "Viewer" */;
+			buildPhases = (
+				D5465BC83B1EB1A882F3E3EB /* Sources */,
+				F107D0071FE4C96C8A0C0D89 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Viewer;
+			packageProductDependencies = (
+				40F6C1D1FDFFB70986DB2BA8 /* Nearglass */,
+			);
+			productName = Viewer;
+			productReference = C412BE2178FAAB9C7810FFDD /* Viewer.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		604281A06A1DE9F942BCBA73 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 2A75F03E88AFDF6CA6BA2141 /* Build configuration list for PBXProject "Examples" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = AFDB1EA82615CFDF02CE1D4D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				241A68C2EFF375861BE9E870 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3FDBCEEB7C4C53F0545FC427 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9B04B5AD8FB0C2F639D28647 /* Host */,
+				B42D458A0F90D1FB5F5CDF6E /* Viewer */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		168029DC05CBE43FEA576C70 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D6F8DBA0E2D67D0ED3B4947 /* ControlsView.swift in Sources */,
+				81DAAC4F5511AE7E0A32B539 /* HostApp.swift in Sources */,
+				66B3499DDEC6158BAE7B658D /* PondView.swift in Sources */,
+				685F6F5383C83760AFBCDC96 /* Sharing.swift in Sources */,
+				A193DA55BD602E502DAE955E /* Touch.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D5465BC83B1EB1A882F3E3EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				656230B32A02316FBA49A436 /* Touch.swift in Sources */,
+				1C60B1095D63B1099400516B /* ViewerApp.swift in Sources */,
+				E190FE2CAE07BD642B741374 /* WatchingView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0B0472AAE9F5039FD451D62B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Viewer/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.nearglass.Viewer;
+				PRODUCT_NAME = "Pond Viewer";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		411D97DEB7A3E977012CCD82 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		8B195D5E9BB35F4F5CC36A8D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lets viewers on your network find this Mac.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.nearglass.Host;
+				PRODUCT_NAME = "Pond Host";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		B4D59AEA4659C36655EDDD5C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Viewer/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.nearglass.Viewer;
+				PRODUCT_NAME = "Pond Viewer";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D2FCF69D38F0749388CA45CE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F7C5332A8F1C1502580676F6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lets viewers on your network find this Mac.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.nearglass.Host;
+				PRODUCT_NAME = "Pond Host";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2A75F03E88AFDF6CA6BA2141 /* Build configuration list for PBXProject "Examples" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				411D97DEB7A3E977012CCD82 /* Debug */,
+				D2FCF69D38F0749388CA45CE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CD63237847B6B9CADC7389FF /* Build configuration list for PBXNativeTarget "Host" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B195D5E9BB35F4F5CC36A8D /* Debug */,
+				F7C5332A8F1C1502580676F6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DC19FC3E61A47EF985EA44A3 /* Build configuration list for PBXNativeTarget "Viewer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0B0472AAE9F5039FD451D62B /* Debug */,
+				B4D59AEA4659C36655EDDD5C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		241A68C2EFF375861BE9E870 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		40F6C1D1FDFFB70986DB2BA8 /* Nearglass */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Nearglass;
+		};
+		D0A13F6EAA08B55D6530F770 /* Nearglass */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Nearglass;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 604281A06A1DE9F942BCBA73 /* Project object */;
+}

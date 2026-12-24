@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// Everything this package throws on its own account. Errors from
 /// ScreenCaptureKit and Network.framework are passed through unchanged.
@@ -48,5 +49,13 @@ extension NearglassError: LocalizedError {
         case .notConnected: "There is no connection."
         case .alreadyRunning: "It is already running."
         }
+    }
+}
+
+extension Error {
+    /// For people. `NWError` has only a text for developers.
+    var message: String {
+        guard case .posix(let code)? = self as? NWError else { return localizedDescription }
+        return String(cString: strerror(code.rawValue))
     }
 }

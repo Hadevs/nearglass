@@ -160,7 +160,7 @@ public actor ScreenHost {
         } catch NearglassError.disconnected {
             eventSink.yield(.disconnected(viewer, nil))
         } catch {
-            Log.session.info("stream to \(link.peer, privacy: .private) ended: \(error.localizedDescription, privacy: .public)")
+            Log.session.info("stream to \(link.peer, privacy: .private) ended: \(error.message, privacy: .public)")
             eventSink.yield(.disconnected(viewer, error is CancellationError ? nil : error))
         }
         viewers.remove(viewer.id)
@@ -186,7 +186,7 @@ public actor ScreenHost {
                 return (parser, hello.name)
             }
         } catch {
-            Log.session.info("turned away \(link.peer, privacy: .private): \(error.localizedDescription, privacy: .public)")
+            Log.session.info("turned away \(link.peer, privacy: .private): \(error.message, privacy: .public)")
             return nil
         }
     }

@@ -55,7 +55,8 @@ public final class H264Encoder: @unchecked Sendable {
         let start = ContinuousClock.now
         (session, isLowLatency) = try Self.makeSession(for: size)
         Self.configure(session, framesPerSecond: framesPerSecond, bitrate: bitrate, isLowLatency: isLowLatency)
-        Log.video.info("encoder for \(size.width)x\(size.height) ready after \(start.duration(to: .now))")
+        let milliseconds = Int(start.duration(to: .now) / .milliseconds(1))
+        Log.video.info("encoder for \(size.width)x\(size.height) ready after \(milliseconds) ms")
         self.size = size
         self.onOutput = onOutput
         maximumStep = 1.5 / Double(max(1, framesPerSecond))

@@ -83,7 +83,7 @@ public final class HostedViewer: Identifiable, Sendable {
     /// Tells the viewer why the stream ends, and leaves it a second to read that and close.
     private func sayGoodbyeAtEnd() async throws {
         let error = try await ending.wait()
-        link.send(.goodbye(reason: error?.localizedDescription ?? "The host stopped sharing."))
+        link.send(.goodbye(reason: error?.message ?? "The host stopped sharing."))
         try await Task.sleep(for: .seconds(1))
         throw NearglassError.disconnected
     }
@@ -105,7 +105,7 @@ public final class HostedViewer: Identifiable, Sendable {
             } catch {
                 try Task.checkCancellation()
                 failures += 1
-                Log.session.error("capture failed: \(error.localizedDescription, privacy: .public)")
+                Log.session.error("capture failed: \(error.message, privacy: .public)")
                 // Without a single picture it is a missing permission, not a hiccup.
                 guard failures < (hasPicture ? 15 : 3) else { throw error }
                 try await Task.sleep(for: failures == 1 ? .milliseconds(200) : .seconds(1))

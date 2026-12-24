@@ -119,7 +119,7 @@ public final class ScreenViewer {
             }
             try await outcome
         } catch {
-            state = Task.isCancelled ? .idle : .failed(error.localizedDescription)
+            state = Task.isCancelled ? .idle : .failed(error.message)
             throw Task.isCancelled ? CancellationError() : error
         }
     }

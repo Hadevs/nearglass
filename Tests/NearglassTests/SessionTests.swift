@@ -295,6 +295,14 @@ struct SessionTests {
         }
     }
 
+    @Test func portThatIsTakenIsAnError() async throws {
+        let first = try await TestHost(SyntheticSource())
+        var configuration = TestHost.configuration
+        configuration.port = first.port
+        let second = ScreenHost(source: SyntheticSource(), security: .insecurePlaintext, configuration: configuration)
+        await #expect(throws: NWError.posix(.EADDRINUSE)) { try await second.run() }
+    }
+
     @Test func streamsEndWithTheirOwner() async throws {
         var host: ScreenHost? = ScreenHost(source: SyntheticSource(), security: .insecurePlaintext)
         var viewer: ScreenViewer? = ScreenViewer(security: .insecurePlaintext)

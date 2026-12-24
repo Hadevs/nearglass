@@ -1,0 +1,50 @@
+# The projects in this folder are generated: xcodegen --spec project.yml
+name: Examples
+options:
+  bundleIdPrefix: com.example.nearglass
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+packages:
+  Nearglass:
+    path: ..
+settings:
+  SWIFT_VERSION: "6.0"
+  MARKETING_VERSION: "1.0"
+  CURRENT_PROJECT_VERSION: "1"
+targets:
+  Host:
+    type: application
+    platform: macOS
+    sources: [Host, Shared]
+    dependencies:
+      - package: Nearglass
+    settings:
+      PRODUCT_NAME: Pond Host
+      CODE_SIGN_IDENTITY: "-"
+      GENERATE_INFOPLIST_FILE: true
+      INFOPLIST_KEY_NSLocalNetworkUsageDescription: Lets viewers on your network find this Mac.
+  Viewer:
+    type: application
+    platform: iOS
+    sources: [Viewer, Shared]
+    dependencies:
+      - package: Nearglass
+    settings:
+      PRODUCT_NAME: Pond Viewer
+      TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Viewer/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIStatusBarHidden: true
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationLandscapeLeft]
+        NSLocalNetworkUsageDescription: Connects to the Mac that shares its screen.
+        NSBonjourServices: [_nearglass._tcp]
+schemes:
+  Host:
+    build: { targets: { Host: all } }
+  Viewer:
+    build: { targets: { Viewer: all } }

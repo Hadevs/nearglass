@@ -146,7 +146,7 @@ final class VideoPipeline: @unchecked Sendable {
 
     /// Starts over with a new encoder, a few times before giving up.
     private func encoderFailed(_ error: NearglassError) {
-        Log.video.error("encoder failed: \(error.localizedDescription, privacy: .public)")
+        Log.video.error("encoder failed: \(error.message, privacy: .public)")
         failures += 1
         replaceEncoder()
         if failures < Self.maximumFailures { retryLater() } else { onOutput(.failed(error)) }
