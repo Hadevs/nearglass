@@ -15,9 +15,11 @@ public actor ScreenHost {
         public var name: String?
         /// Whether viewers can find this host with Bonjour.
         public var isAdvertised: Bool
-        /// The TCP port. With nil the system picks a free one.
+        /// The TCP port. With nil the system picks a free one. Another host can use the same
+        /// port once ``ScreenHost/run()`` of this one has returned.
         public var port: UInt16?
-        /// Each viewer has a capture and an encoder of its own, so every one adds load.
+        /// Each viewer has a capture and an encoder of its own, so every one adds load. Stay
+        /// well below 30, which is about what the system can encode in one process.
         public var maximumViewers: Int
         public var capture: CaptureOptions
         public var flow: FrameFlow.Configuration
@@ -38,7 +40,8 @@ public actor ScreenHost {
     public enum Event: Sendable {
         case listening(port: UInt16)
         case connected(HostedViewer)
-        /// The error is nil when the viewer left on its own.
+        /// The error is nil when the connection was closed or lost, whichever side did it,
+        /// and when the source has ended.
         case disconnected(HostedViewer, (any Error)?)
     }
 
@@ -48,35 +51,50 @@ public actor ScreenHost {
         static let newConnections = 16
     }
 
-    /// What happens on this host. For one reader; keeps the newest 64 events until they
-    /// are read. Goes on over several runs and ends when the host is released.
-    public nonisolated let events: AsyncStream<Event>
+    /// What happens on this host. For one reader at a time: a new loop goes on where the
+    /// one before it stopped. Keeps the newest 64 events until they are read, goes on over
+    /// several runs and ends when the host is released.
+    public nonisolated var events: AsyncStream<Event> { eventRelay.stream() }
 
     private let source: any FrameSource
     private let security: LinkSecurity
     private let configuration: Configuration
-    private let eventSink: AsyncStream<Event>.Continuation
-    private var isRunning = false
-    private var newConnections = 0
+    private let eventRelay = Relay<Event>(limit: 64)
+    private var running: Task<Void, any Error>?
+    /// The oldest first.
+    private var newConnections: [Link] = []
     private var viewers: Set<UUID> = []
 
     public init(source: any FrameSource, security: LinkSecurity, configuration: Configuration = Configuration()) {
         self.source = source
         self.security = security
         self.configuration = configuration
-        (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(64))
     }
 
-    deinit { eventSink.finish() }
+    deinit { eventRelay.finish() }
 
     /// Listens and streams until the task is cancelled. Throws when it cannot listen.
     ///
     /// Trouble with a single viewer ends only that viewer's stream and shows up as an ``Event``.
+    /// Can be called again: it waits for an earlier run that was cancelled, and throws
+    /// ``NearglassError/alreadyRunning`` for one that was not.
     public func run() async throws {
-        guard !isRunning else { throw NearglassError.alreadyRunning }
-        isRunning = true
-        defer { isRunning = false }
+        while let earlier = running {
+            guard earlier.isCancelled else { throw NearglassError.alreadyRunning }
+            _ = await earlier.result
+            if running == earlier { running = nil }
+        }
+        let current = Task { try await listen() }
+        running = current
+        defer { if running == current { running = nil } }
+        try await withTaskCancellationHandler {
+            try await current.value
+        } onCancel: {
+            current.cancel()
+        }
+    }
 
+    private func listen() async throws {
         H264Encoder.warmUp()
         let key = try await security.resolvedKey()
         let parameters = Transport.parameters(key: key)
@@ -119,10 +137,10 @@ public actor ScreenHost {
             if case .enqueued = sink.yield(connection) { return }
             connection.cancel()
         }
-        listener.stateUpdateHandler = { @Sendable [eventSink, weak listener] state in
+        listener.stateUpdateHandler = { @Sendable [eventRelay, weak listener] state in
             switch state {
             case .ready:
-                if let port = listener?.port?.rawValue { eventSink.yield(.listening(port: port)) }
+                if let port = listener?.port?.rawValue { eventRelay.yield(.listening(port: port)) }
             case .failed(let error):
                 sink.finish(throwing: error)
             case .cancelled:
@@ -140,10 +158,10 @@ public actor ScreenHost {
 
     private func serve(_ link: Link) async {
         defer { link.close() }
-        guard newConnections < Limits.newConnections else { return }
-        newConnections += 1
+        if newConnections.count >= Limits.newConnections { dropNewConnection() }
+        newConnections.append(link)
         let greeting = await greet(link)
-        newConnections -= 1
+        newConnections.removeAll { $0 === link }
 
         guard let (parser, name) = greeting else { return }
         guard viewers.count < configuration.maximumViewers else {
@@ -153,17 +171,25 @@ public actor ScreenHost {
         let viewer = HostedViewer(name: name, link: link, flow: configuration.flow)
         viewers.insert(viewer.id)
         link.send(.welcome(name: configuration.name ?? Host.current().localizedName ?? "Mac"))
-        eventSink.yield(.connected(viewer))
+        eventRelay.yield(.connected(viewer))
         do {
             try await viewer.stream(source, options: configuration.capture, parser: parser)
-            eventSink.yield(.disconnected(viewer, nil))
+            eventRelay.yield(.disconnected(viewer, nil))
         } catch NearglassError.disconnected {
-            eventSink.yield(.disconnected(viewer, nil))
+            eventRelay.yield(.disconnected(viewer, nil))
         } catch {
             Log.session.info("stream to \(link.peer, privacy: .private) ended: \(error.message, privacy: .public)")
-            eventSink.yield(.disconnected(viewer, error is CancellationError ? nil : error))
+            eventRelay.yield(.disconnected(viewer, error is CancellationError ? nil : error))
         }
         viewers.remove(viewer.id)
+    }
+
+    /// Makes room at the cost of the address with the most connections. A real viewer needs
+    /// its place for a moment only, so silent ones cannot keep it out.
+    private func dropNewConnection() {
+        let counts = newConnections.reduce(into: [:]) { $0[$1.peerAddress, default: 0] += 1 }
+        guard let index = newConnections.firstIndex(where: { counts[$0.peerAddress] == counts.values.max() }) else { return }
+        newConnections.remove(at: index).close()
     }
 
     /// Waits for the handshake and the hello. Returns nil for anything that is not a viewer.

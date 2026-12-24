@@ -15,9 +15,10 @@ import Testing
     /// A pacer whose first keyframe has arrived.
     private func startedPacer(limit: Int = 2) -> FramePacer {
         var pacer = FramePacer(flow: FrameFlow(.init(framesInFlight: limit...limit)))
-        #expect(pacer.pictureArrived(at: Self.now) == Self.keyframe)
-        pacer.frameSent(frame(1, isKeyframe: true), at: Self.now)
-        #expect(pacer.confirmed(1, at: Self.now).action == .wait)
+        let start = Self.now - .seconds(1)
+        #expect(pacer.pictureArrived(at: start) == Self.keyframe)
+        pacer.frameSent(frame(1, isKeyframe: true), at: start)
+        #expect(pacer.confirmed(1, at: start).action == .wait)
         return pacer
     }
 
@@ -69,7 +70,24 @@ import Testing
         pacer.frameSent(frame(2, isKeyframe: true), at: Self.now)
         #expect(pacer.keyframeRequested(at: Self.now) == .wait)
         #expect(pacer.confirmed(2, at: Self.now).action == .wait)
+        #expect(pacer.keyframeRequested(at: Self.now + .seconds(1)) == Self.keyframe)
+    }
+
+    @Test func requestsWithoutAPauseAreAnsweredTwiceASecond() {
+        var pacer = startedPacer(limit: 8)
         #expect(pacer.keyframeRequested(at: Self.now) == Self.keyframe)
+        pacer.frameSent(frame(2, isKeyframe: true), at: Self.now)
+        #expect(pacer.confirmed(2, at: Self.now).action == .wait)
+        #expect(pacer.keyframeRequested(at: Self.now + .milliseconds(100)) == .wait)
+        #expect(pacer.retry(at: Self.now + .milliseconds(100)) == .wait)
+        #expect(pacer.keyframeRequested(at: Self.now + FramePacer.requestInterval) == Self.keyframe)
+    }
+
+    @Test func lostKeyframeIsReplacedAtOnce() {
+        var pacer = startedPacer()
+        #expect(pacer.keyframeRequested(at: Self.now) == Self.keyframe)
+        pacer.pictureLost(wasKeyframe: true)
+        #expect(pacer.retry(at: Self.now) == Self.keyframe)
     }
 
     @Test func framesAheadOfAKeyframeDoNotCauseASecondOne() {

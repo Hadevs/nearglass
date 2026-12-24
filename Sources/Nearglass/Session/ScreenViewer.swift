@@ -10,11 +10,20 @@ import UIKit
 /// Connects to a ``ScreenHost`` and shows its screen in a ``ScreenView``.
 ///
 /// ```swift
-/// @State private var viewer = ScreenViewer(security: .code(code))
+/// struct RemoteScreen: View {
+///     let code: String
+///     @State private var viewer: ScreenViewer?
 ///
-/// var body: some View {
-///     ScreenView(viewer)
-///         .task { try? await viewer.stream(from: .nearby()) }
+///     var body: some View {
+///         ZStack {
+///             if let viewer { ScreenView(viewer) }
+///         }
+///         .task(id: code) {
+///             let viewer = ScreenViewer(security: .code(code))
+///             self.viewer = viewer
+///             try? await viewer.stream(from: .nearby())
+///         }
+///     }
 /// }
 /// ```
 @MainActor
@@ -37,20 +46,22 @@ public final class ScreenViewer {
 
     /// Where the picture goes. ``ScreenView`` shows it; without SwiftUI, put it into a view yourself.
     @ObservationIgnored public let displayLayer: AVSampleBufferDisplayLayer
-    /// What the host sent with ``HostedViewer/send(_:)``. For one reader; keeps the
-    /// newest 256 messages until they are read.
-    @ObservationIgnored public let messages: AsyncStream<Data>
+    /// What the host sent with ``HostedViewer/send(_:)``. For one reader at a time: a new
+    /// loop goes on where the one before it stopped. Keeps the newest 256 messages until
+    /// they are read.
+    public nonisolated var messages: AsyncStream<Data> { messageRelay.stream() }
 
     @ObservationIgnored private let security: LinkSecurity
     @ObservationIgnored private let name: String
     @ObservationIgnored private let sink: any FrameSink
-    @ObservationIgnored private let messageSink: AsyncStream<Data>.Continuation
+    @ObservationIgnored private nonisolated let messageRelay = Relay<Data>(limit: 256)
     @ObservationIgnored private nonisolated let link = OSAllocatedUnfairLock<Link?>(initialState: nil)
     @ObservationIgnored private var streaming: Task<Void, any Error>?
 
     /// - Parameters:
     ///   - security: the same as on the host.
-    ///   - name: what the host shows for this viewer. The name of the device when nil.
+    ///   - name: what the host shows for this viewer. The name of the device when nil, which
+    ///     iOS keeps to itself and replaces by "iPhone" or "iPad".
     ///   - sink: takes the frames instead of ``displayLayer``, for example to decode
     ///     them with ``H264Decoder`` and draw them yourself.
     public init(security: LinkSecurity, name: String? = nil, sink: (any FrameSink)? = nil) {
@@ -59,10 +70,9 @@ public final class ScreenViewer {
         displayLayer = AVSampleBufferDisplayLayer()
         displayLayer.videoGravity = .resizeAspect
         self.sink = sink ?? FrameRenderer(layer: displayLayer)
-        (messages, messageSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
     }
 
-    deinit { messageSink.finish() }
+    deinit { messageRelay.finish() }
 
     private static var deviceName: String {
         #if os(macOS)
@@ -104,13 +114,14 @@ public final class ScreenViewer {
             let key = try await security.resolvedKey()
             let endpoint = try await address.resolved()
             let link = Link(NWConnection(to: endpoint, using: Transport.parameters(key: key)), isEncrypted: key != nil)
-            let session = ViewerSession(link: link, name: name, sink: sink, messages: messageSink)
+            let session = ViewerSession(link: link, name: name, sink: sink, messages: messageRelay) { [current = self.link] in
+                current.withLock { $0 = link }
+            }
             async let outcome: Void = session.run()
             for await update in session.updates {
                 switch update {
                 case .connected(let hostName):
                     self.hostName = hostName
-                    self.link.withLock { $0 = link }
                 case .screen(let screen):
                     state = .streaming(screen)
                 case .statistics(let statistics):

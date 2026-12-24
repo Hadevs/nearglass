@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import QuartzCore
 
@@ -116,3 +117,4 @@ private struct SplitMix: RandomNumberGenerator {
         return z ^ (z >> 31)
     }
 }
+#endif

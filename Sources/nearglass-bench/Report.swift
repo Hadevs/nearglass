@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Nearglass
 
@@ -54,3 +55,4 @@ struct Report {
 
     private func number(_ value: Double) -> String { String(format: "%.1f", value) }
 }
+#endif

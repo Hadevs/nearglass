@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Nearglass
 import os
@@ -30,3 +31,4 @@ final class MeasuringSink: FrameSink {
         return true
     }
 }
+#endif

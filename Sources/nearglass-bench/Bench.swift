@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Nearglass
 import QuartzCore
@@ -79,3 +80,9 @@ enum Bench {
         return nil
     }
 }
+#else
+@main
+enum Bench {
+    static func main() { print("nearglass-bench needs a Mac.") }
+}
+#endif

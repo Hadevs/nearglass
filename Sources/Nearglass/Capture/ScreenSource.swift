@@ -11,8 +11,15 @@ import ScreenCaptureKit
 public struct ScreenSource: FrameSource {
     fileprivate let makeFilter: @Sendable () async throws -> SCContentFilter
 
+    /// Captures what the user picked in `SCContentSharingPicker`.
+    public init(_ filter: SCContentFilter) {
+        // Nothing changes a filter once it is made, but it is not marked as Sendable.
+        nonisolated(unsafe) let filter = filter
+        makeFilter = { filter }
+    }
+
     /// Captures anything ScreenCaptureKit can describe, for example a display without
-    /// some apps, or what the user picked in `SCContentSharingPicker`.
+    /// some apps.
     ///
     /// - Parameter filter: called at the start of every capture, so that a display
     ///   that was changed or plugged in again is looked up afresh.
@@ -27,13 +34,15 @@ public struct ScreenSource: FrameSource {
         let pointSize = filter.contentRect.size, scale = CGFloat(filter.pointPixelScale)
         guard pointSize.width >= 1, pointSize.height >= 1 else { throw NearglassError.nothingToCapture }
         let size = PixelSize(width: Int(pointSize.width * scale), height: Int(pointSize.height * scale))
-            .fitted(to: options.maximumDimension)
-        let rate = min(max(1, options.maximumFramesPerSecond), await Self.refreshRate(around: filter.contentRect))
+            .fitted(to: min(options.maximumDimension, H264Encoder.maximumDimension))
+        let refreshRate = await Self.refreshRate(around: filter.contentRect)
+        let rate = min(max(1, options.maximumFramesPerSecond), refreshRate)
 
         let configuration = SCStreamConfiguration()
         configuration.width = size.width
         configuration.height = size.height
-        configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(rate))
+        // Zero stands for every refresh of the display.
+        configuration.minimumFrameInterval = rate == refreshRate ? .zero : CMTime(value: 1, timescale: CMTimeScale(rate))
         configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         configuration.colorSpaceName = CGColorSpace.sRGB
         configuration.showsCursor = options.showsCursor
@@ -105,10 +114,11 @@ private extension SCContentFilter {
     }
 
     static func window(_ id: CGWindowID, in content: () async throws -> SCShareableContent) async throws -> SCContentFilter {
-        // A window that was just opened takes a moment to show up.
+        // A window that was just opened takes a moment to show up, and another one to have a size.
         for _ in 0..<10 {
             if let window = try await content().windows.first(where: { $0.windowID == id }) {
-                return SCContentFilter(desktopIndependentWindow: window)
+                let filter = SCContentFilter(desktopIndependentWindow: window)
+                if !filter.contentRect.isEmpty { return filter }
             }
             try await Task.sleep(for: .milliseconds(100))
         }

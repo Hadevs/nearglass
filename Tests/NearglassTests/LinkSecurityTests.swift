@@ -18,8 +18,9 @@ struct LinkSecurityTests {
         ("H7KQM 2XW9T", "H7KQM2XW9T"),
         ("\tH7KQM\u{2013}2XW9T\r\n", "H7KQM2XW9T"),
         ("H7KQM\u{00A0}2XW9T.", "H7KQM2XW9T"),
-        ("абвгд-12345", "12345"),
-        ("\u{FF21}\u{0661}1", "1"),
+        ("абвгд-12345", "АБВГД12345"),
+        ("\u{FF21}\u{FF11}1", "A11"),
+        ("cafe\u{0301}", "CAF\u{00C9}"),
         ("- _ -", ""),
         ("", ""),
     ])
@@ -27,7 +28,7 @@ struct LinkSecurityTests {
         #expect(SharedKey.normalized(code) == expected)
     }
 
-    @Test(arguments: ["", "H7KQM-2XW9", "----------", "абвгдежзик", "1 2 3 4 5 6 7 8 9"])
+    @Test(arguments: ["", "H7KQM-2XW9", "----------", "абвгдежзи", "1 2 3 4 5 6 7 8 9"])
     func aCodeWithFewerThanTenLettersAndDigitsIsWeak(code: String) async {
         await #expect(throws: NearglassError.weakKey) { try await SharedKey.derived(fromCode: code) }
     }

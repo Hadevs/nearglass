@@ -25,12 +25,13 @@ public struct SharedKey: Equatable, Sendable {
 
     /// Makes a key from a code that a person reads on one screen and types on another.
     ///
-    /// Slow on purpose (PBKDF2 with 600 000 rounds), to make guessing expensive. Case,
-    /// spaces and dashes do not matter. Throws ``NearglassError/weakKey`` for a code
+    /// Slow on purpose (PBKDF2 with 600 000 rounds), to make guessing expensive. Only letters
+    /// and digits count, and their case does not matter. Throws ``NearglassError/weakKey`` for a code
     /// with fewer than ten letters and digits.
     public static func derived(fromCode code: String) async throws -> SharedKey {
-        let password = Array(normalized(code).utf8).map(CChar.init(bitPattern:))
-        guard password.count >= codeLength else { throw NearglassError.weakKey }
+        let code = normalized(code)
+        guard code.count >= codeLength else { throw NearglassError.weakKey }
+        let password = Array(code.utf8).map(CChar.init(bitPattern:))
         // Off the caller's actor, which is often the main one.
         return await Task.detached(priority: .userInitiated) {
             let salt = Array("Nearglass code v1".utf8)
@@ -54,7 +55,7 @@ public struct SharedKey: Equatable, Sendable {
     private static let codeLength = 10
 
     static func normalized(_ code: String) -> String {
-        String(code.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
+        String(code.precomposedStringWithCompatibilityMapping.uppercased().filter { $0.isLetter || $0.isNumber })
     }
 
     private init(unchecked rawBytes: Data) {
@@ -139,6 +140,10 @@ enum Transport {
         sec_protocol_options_append_tls_ciphersuite(security, cipherSuite)
         sec_protocol_options_set_min_tls_protocol_version(security, .TLSv12)
         sec_protocol_options_set_max_tls_protocol_version(security, .TLSv12)
+        // A resumed session does not prove the key again. It would let a viewer in after
+        // the key has changed.
+        sec_protocol_options_set_tls_resumption_enabled(security, false)
+        sec_protocol_options_set_tls_tickets_enabled(security, false)
         return options
     }
 

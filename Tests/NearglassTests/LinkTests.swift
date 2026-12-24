@@ -129,7 +129,8 @@ struct LinkTests {
     @Test func aLargeFrameArrivesWhole() async throws {
         let (viewer, server) = try await connectedLinks(isEncrypted: true)
         defer { viewer.close(); server.close() }
-        let message = WireMessage.app(Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
+        let data = Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        let message = WireMessage.frame(EncodedFrame(id: 1, captureMicroseconds: 0, parameterSets: nil, data: data))
         server.send(message)
         #expect(try await within { try await viewer.messages(1) } == [message])
     }

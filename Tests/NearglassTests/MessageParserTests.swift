@@ -116,9 +116,18 @@ struct MessageParserTests {
         #expect(try parser.next() == .ping(7))
     }
 
+    /// The viewer accepts large messages, but only for frames.
+    @Test func appMessagesHaveALimitOfTheirOwn() throws {
+        var parser = MessageParser(limit: Wire.maximumFromHost)
+        parser.append(WireMessage.app(Data(count: Wire.maximumAppMessage)).encoded())
+        #expect(try Self.drain(&parser).count == 1)
+        parser.append(WireMessage.app(Data(count: Wire.maximumAppMessage + 1)).encoded())
+        #expect(throws: NearglassError.messageTooLarge(Wire.maximumAppMessage + 1)) { try parser.next() }
+    }
+
     @Test func aLargeMessageGivesItsMemoryBack() throws {
         var parser = MessageParser(limit: Wire.maximumFromHost)
-        parser.append(WireMessage.app(Data(count: 8 << 20)).encoded())
+        parser.append(WireMessage.frame(EncodedFrame(id: 1, captureMicroseconds: 0, parameterSets: nil, data: Data(count: 8 << 20))).encoded())
         #expect(try Self.drain(&parser).count == 1)
         #expect(try Self.buffer(of: parser).isEmpty)
 

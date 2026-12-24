@@ -50,6 +50,22 @@ import Testing
         #expect(outcome.age(0.95, from: 6, to: 45) < 0.100)
     }
 
+    /// Neither fills the pipe for long, and a lower bitrate would help neither.
+    @Test(arguments: [(framesPerSecond: 120, jitter: 0.008), (60, 0.012)])
+    func jitterDoesNotLowerTheBitrate(stream: (framesPerSecond: Int, jitter: Double)) {
+        let outcome = Simulation(framesPerSecond: stream.framesPerSecond, jitter: stream.jitter, bandwidth: [(0, 1e9)], duration: 20).run()
+        #expect(outcome.framesPerSecond(from: 5, to: 20) > Double(stream.framesPerSecond) * 0.95)
+        #expect(outcome.bitrate(at: 20) >= 15_000_000)
+    }
+
+    @Test(arguments: [24.0, 30], [60, 120])
+    func filmGetsItsBitrateBack(picturesPerSecond: Double, framesPerSecond: Int) {
+        let outcome = Simulation(
+            framesPerSecond: framesPerSecond, picturesPerSecond: picturesPerSecond, bandwidth: [(0, 1e8), (4, 2e6), (7, 1e8)], duration: 30).run()
+        #expect(outcome.bitrate(at: 7) < 8_000_000)
+        #expect(outcome.bitrate(at: 30) >= 15_000_000)
+    }
+
     @Test func slowEncoderDoesNotLowerTheBitrate() {
         let outcome = Simulation(framesPerSecond: 120, encodingTime: 0.0145, bandwidth: [(0, 200e6)]).run()
         #expect(outcome.bitrate(at: 44) > 25_000_000)
@@ -62,8 +78,12 @@ private struct Simulation {
 
     var flow = FrameFlow.Configuration()
     var framesPerSecond = 60
+    /// How many of these pictures really come: a film on a fast screen has fewer.
+    var picturesPerSecond: Double?
     /// One way.
     var delay = 0.002
+    /// Up to this much more for each frame.
+    var jitter = 0.0
     var encodingTime = 0.006
     var bandwidth: [Step]
     var duration = 45.0
@@ -107,11 +127,14 @@ private struct Simulation {
         var pictures = 0, lastEncoded = 0, capture = 0.0
         var encoderIsFreeAt = 0.0, linkIsFreeAt = 0.0
         var lastID: UInt32 = 0
-        var noise = Noise()
+        var noise = Noise(), lastArrival = 0.0
+        let rate = picturesPerSecond ?? Double(framesPerSecond)
 
         func perform(_ action: FramePacer.Action, at time: Double) {
             guard case .encode(let isKeyframe, let isCoarse) = action else { return }
-            var bits = Double(pacer.flow.bitrate) / Double(framesPerSecond) * noise.next(in: 0.7...1.3)
+            // Like `H264Encoder`, which gives a picture that comes late a little more.
+            let share = min(1.5, Double(framesPerSecond) / rate)
+            var bits = Double(pacer.flow.bitrate) / Double(framesPerSecond) * share * noise.next(in: 0.7...1.3)
             if isKeyframe {
                 bits *= 12
             } else if pictures - lastEncoded > 1 {
@@ -131,7 +154,7 @@ private struct Simulation {
             case .picture:
                 pictures += 1
                 capture = time
-                events.append((Double(pictures) / Double(framesPerSecond), .picture))
+                events.append((Double(pictures) / rate, .picture))
                 perform(pacer.pictureArrived(at: now), at: time)
             case .keyframeRequest:
                 perform(pacer.keyframeRequested(at: now), at: time)
@@ -142,7 +165,8 @@ private struct Simulation {
                     parameterSets: isKeyframe ? H264ParameterSets(sequence: Data(), picture: Data()) : nil,
                     data: Data(count: Int(bits / 8))), at: now)
                 linkIsFreeAt = transmissionEnd(of: bits, from: max(time, linkIsFreeAt))
-                events.append((linkIsFreeAt + delay, .arrival(lastID, capture: capture)))
+                if jitter > 0 { lastArrival = max(lastArrival, linkIsFreeAt + delay + noise.next(in: 0...jitter)) } else { lastArrival = linkIsFreeAt + delay }
+                events.append((lastArrival, .arrival(lastID, capture: capture)))
             case .arrival(let id, let capture):
                 outcome.frames.append((time, time - capture))
                 events.append((time + delay, .confirmation(id)))

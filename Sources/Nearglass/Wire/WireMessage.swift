@@ -129,6 +129,7 @@ extension WireMessage {
         case .pong:
             self = .pong(try reader.integer())
         case .app:
+            guard body.count <= Wire.maximumAppMessage else { throw NearglassError.messageTooLarge(body.count) }
             self = .app(reader.rest())
         }
     }

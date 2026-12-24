@@ -7,7 +7,7 @@ import Testing
 
 /// Whole sessions over loopback. Without `@testable`, so that they use what an app can use.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .serialized)
 struct SessionTests {
     private static let size = PixelSize(width: 320, height: 180)
 
@@ -155,23 +155,22 @@ struct SessionTests {
         #expect(host.connected.isEmpty)
     }
 
-    /// The host waits ten seconds for a hello, too long for a test. This looks at the other
-    /// limit on silent clients: their number.
-    @Test func silentClientsCannotPileUp() async throws {
+    @Test func silentClientsNeitherPileUpNorKeepViewersOut() async throws {
         let host = try await TestHost(SyntheticSource())
-        let silent = (0..<16).map { _ in RawClient(port: host.port) }
+        let neighbour = RawClient(port: host.port, host: "::1")
+        try await eventually("the first is connected") { neighbour.isConnected }
+        try await Task.sleep(for: .milliseconds(100))
+        let silent = (0..<15).map { _ in RawClient(port: host.port) }
         try await eventually("all are connected") { silent.allSatisfy(\.isConnected) }
         try await Task.sleep(for: .milliseconds(100))
-        let another = RawClient(port: host.port)
-        try await eventually("one more is dropped", within: .seconds(5)) { another.isClosed }
         #expect(silent.allSatisfy { !$0.isClosed })
 
-        silent[0].close()
-        let sink = RecordingSink()
-        try await Task.sleep(for: .milliseconds(100))
-        let viewer = TestViewer(of: host, sink: sink)
-        try await eventually("a viewer takes the free place") { !sink.frames.isEmpty }
+        let sink = RecordingSink(), viewer = TestViewer(of: host, sink: sink)
+        try await eventually("a viewer gets in") { !sink.frames.isEmpty }
         #expect(viewer.error == nil)
+        try await eventually("one had to go", within: .seconds(5)) { silent.contains(where: \.isClosed) }
+        #expect(silent.count(where: \.isClosed) == 1)
+        #expect(!neighbour.isClosed, "it is the only one from its address")
     }
 
     // MARK: - Endings
@@ -253,6 +252,30 @@ struct SessionTests {
         #expect(await viewer.viewer.messages.first(sent.count) == sent)
     }
 
+    /// The first message can come before the main actor knows about the connection.
+    @Test func firstMessageCanBeAnsweredAtOnce() async throws {
+        for _ in 0..<20 {
+            let host = ScreenHost(source: SyntheticSource(), security: .insecurePlaintext, configuration: TestHost.configuration)
+            let answers = Recorder<Data>(), ports = Recorder<UInt16>()
+            let hosting = Task { try await host.run() }
+            let greeting = Task.detached {
+                for await event in host.events {
+                    if case .listening(let port) = event { ports.add(port) }
+                    guard case .connected(let hosted) = event else { continue }
+                    try hosted.send(Data("welcome".utf8))
+                    for await answer in hosted.messages { answers.add(answer) }
+                }
+            }
+            defer { hosting.cancel(); greeting.cancel() }
+            try await eventually("the host listens") { ports.count == 1 }
+            let viewer = ScreenViewer(security: .insecurePlaintext, sink: RecordingSink())
+            let answering = Task.detached { for await _ in viewer.messages { try viewer.send(Data("thanks".utf8)) } }
+            let streaming = Task { try await viewer.stream(from: .host("127.0.0.1", port: ports.all[0])) }
+            defer { streaming.cancel(); answering.cancel() }
+            try await eventually("the answer arrives") { answers.all == [Data("thanks".utf8)] }
+        }
+    }
+
     @Test func messageAboveTheLimitIsRefusedByTheSender() async throws {
         let host = try await TestHost(SyntheticSource()), viewer = TestViewer(of: host)
         try await eventually("they are connected") { viewer.viewer.hostName != nil && !host.connected.isEmpty }
@@ -270,6 +293,16 @@ struct SessionTests {
     @Test func hostRunsOnlyOnceAtATime() async throws {
         let host = try await TestHost(SyntheticSource())
         await #expect(throws: NearglassError.alreadyRunning) { try await host.host.run() }
+    }
+
+    @Test func hostThatWasCancelledCanBeStartedAtOnce() async throws {
+        let host = try await TestHost(SyntheticSource()), viewer = TestViewer(of: host)
+        try await eventually("they are connected") { !host.connected.isEmpty }
+        host.cancel()
+        let running = Task { try await host.host.run() }
+        defer { running.cancel() }
+        try await eventually("it listens again") { host.ports.count == 2 }
+        try await eventually("the viewer hears of it") { viewer.error != nil }
     }
 
     /// What SwiftUI does when the id of a `task(id:)` changes: it cancels and starts at once.
@@ -380,6 +413,8 @@ private final class TestHost {
     var connected: [HostedViewer] { events.all.compactMap { if case .connected(let viewer) = $0 { viewer } else { nil } } }
     var disconnected: [(any Error)?] { events.all.compactMap { if case .disconnected(_, let error) = $0 { .some(error) } else { nil } } }
 
+    func cancel() { running.cancel() }
+
     func stop() async throws {
         running.cancel()
         try await running.value
@@ -438,8 +473,8 @@ private final class RawClient: Sendable {
     private let connection: NWConnection
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(port: UInt16) {
-        connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+    init(port: UInt16, host: NWEndpoint.Host = "127.0.0.1") {
+        connection = NWConnection(host: host, port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
         connection.stateUpdateHandler = { [state] in if case .ready = $0 { state.withLock { $0.isConnected = true } } }
         connection.start(queue: DispatchQueue(label: "test.client"))
         receive()

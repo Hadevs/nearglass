@@ -3,7 +3,8 @@ import Foundation
 import Testing
 @testable import Nearglass
 
-@Suite(.timeLimit(.minutes(1)))
+/// One after another, like all suites that encode: the system can only hold about 30 encoders.
+@Suite(.timeLimit(.minutes(1)), .serialized)
 struct VideoPipelineTests {
     private static let size = PixelSize(width: 320, height: 180)
 
@@ -25,7 +26,7 @@ struct VideoPipelineTests {
             Task { for await id in ids { pipeline.confirm(id) } }
         }
 
-        deinit { pipeline.stop() }
+        deinit { Task { [pipeline] in await pipeline.stop() } }
 
         var all: [VideoPipeline.Output] { outputs.all }
 
@@ -96,7 +97,7 @@ struct VideoPipelineTests {
         try await eventually("a frame comes") { !bench.frames.isEmpty }
         // One picture is still inside the encoder.
         bench.pipeline.show(TestPicture.bars(Self.size, step: 1))
-        bench.pipeline.stop()
+        await bench.pipeline.stop()
         try await Task.sleep(for: .milliseconds(50))
         let count = bench.all.count
         bench.pipeline.show(TestPicture.bars(PixelSize(width: 480, height: 270), step: 2))

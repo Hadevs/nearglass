@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 struct Options {
@@ -60,3 +61,4 @@ struct Options {
 struct UsageError: Error, CustomStringConvertible {
     let description: String
 }
+#endif

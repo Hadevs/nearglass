@@ -2,6 +2,7 @@
 import AppKit
 import CoreImage
 import Nearglass
+import ScreenCaptureKit
 import Testing
 
 /// The real ScreenCaptureKit, with a window of the test process. That needs no permission,
@@ -80,6 +81,21 @@ struct ScreenSourceTests {
         #expect(frames > 0)
         for try await frame in try await source.capture(CaptureOptions()).frames {
             #expect(frame.pointSize == CGSize(width: 300, height: 400))
+            break
+        }
+    }
+
+    @Test func filterFromThePickerCanBeUsedAsItIs() async throws {
+        guard #available(macOS 14.4, *) else { return }
+        let window = makeWindow(size: CGSize(width: 320, height: 240))
+        defer { window.close() }
+        var filter: SCContentFilter?
+        while filter?.contentRect.isEmpty != false {
+            let content = try await SCShareableContent.currentProcess
+            filter = content.windows.first { $0.windowID == window.windowNumber }.map(SCContentFilter.init(desktopIndependentWindow:))
+        }
+        for try await frame in try await ScreenSource(#require(filter)).capture(CaptureOptions()).frames {
+            #expect(frame.pointSize == CGSize(width: 320, height: 240))
             break
         }
     }

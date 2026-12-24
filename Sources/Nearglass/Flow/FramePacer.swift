@@ -4,7 +4,8 @@
 /// - A picture that finds the pipe full is skipped, and the newest one is encoded as
 ///   soon as there is room.
 /// - One keyframe at a time. Requests made while one is on its way are already being
-///   answered, so a confused viewer cannot flood the link with keyframes.
+///   answered, and those too soon after the last one are ignored, so a confused viewer
+///   cannot flood the link with keyframes. It asks again as long as it needs one.
 /// - A picture the encoder lost is encoded again. On a still screen no other picture
 ///   would come to replace it.
 /// - The first picture after a skip is a big step from the last one, at the worst moment
@@ -29,6 +30,7 @@ struct FramePacer {
     /// Enough for a page of small text to become sharp at 4 Mbit/s. Once it is, they are
     /// only a few hundred bytes each.
     private static let refinements = 40
+    static let requestInterval: Duration = .milliseconds(500)
 
     private(set) var flow: FrameFlow
     private var hasPicture = false
@@ -38,6 +40,8 @@ struct FramePacer {
     private var refinementsLeft = 0
     private var picturesInEncoder = 0
     private var keyframe = Keyframe.wanted
+    /// When a request was last accepted.
+    private var lastRequest: ContinuousClock.Instant?
 
     init(flow: FrameFlow) {
         self.flow = flow
@@ -59,7 +63,8 @@ struct FramePacer {
     }
 
     mutating func keyframeRequested(at now: ContinuousClock.Instant) -> Action {
-        guard keyframe == .none else { return .wait }
+        guard keyframe == .none, lastRequest.map({ $0.duration(to: now) >= Self.requestInterval }) ?? true else { return .wait }
+        lastRequest = now
         keyframe = .wanted
         return flow.isOpen ? encodeIfPossible(at: now) : .wait
     }

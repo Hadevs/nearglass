@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreGraphics
 import CoreVideo
 import QuartzCore
@@ -50,3 +51,4 @@ enum Clock {
         return Double((ticks(at: now) &- drawn) & mask) / 10
     }
 }
+#endif

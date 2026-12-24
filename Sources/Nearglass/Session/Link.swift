@@ -21,6 +21,12 @@ final class Link: Sendable {
 
     var peer: String { connection.endpoint.debugDescription }
 
+    /// The other side without its port, which differs for every connection.
+    var peerAddress: String {
+        guard case .hostPort(let host, _) = connection.endpoint else { return peer }
+        return "\(host)"
+    }
+
     /// How long nothing has come in.
     var silence: Duration { lastReceived.withLock { $0.duration(to: .now) } }
 

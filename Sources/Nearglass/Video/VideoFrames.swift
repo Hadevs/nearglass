@@ -71,8 +71,8 @@ public struct PixelSize: Hashable, Sendable {
     /// The largest size of the same shape whose long side is at most `maximum`,
     /// with the even sides H.264 needs.
     public func fitted(to maximum: Int) -> PixelSize {
-        let scale = min(1, Double(max(2, maximum)) / Double(max(width, height, 1)))
-        func side(_ value: Int) -> Int { max(2, Int((Double(value) * scale).rounded(.down)) & ~1) }
+        let longest = max(width, height, 1), limit = min(longest, max(2, maximum))
+        func side(_ value: Int) -> Int { max(2, value * limit / longest & ~1) }
         return PixelSize(width: side(width), height: side(height))
     }
 }

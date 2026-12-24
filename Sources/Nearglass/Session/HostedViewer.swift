@@ -7,19 +7,19 @@ public final class HostedViewer: Identifiable, Sendable {
     public let id = UUID()
     /// What the viewer calls itself. Show it, but do not trust it.
     public let name: String
-    /// What the viewer sent with ``ScreenViewer/send(_:)``. For one reader; keeps the
-    /// newest 256 messages until they are read.
-    public let messages: AsyncStream<Data>
+    /// What the viewer sent with ``ScreenViewer/send(_:)``. For one reader at a time: a new
+    /// loop goes on where the one before it stopped. Keeps the newest 256 messages until
+    /// they are read.
+    public var messages: AsyncStream<Data> { messageRelay.stream() }
 
     private let link: Link
     private let pipeline: VideoPipeline
-    private let messageSink: AsyncStream<Data>.Continuation
+    private let messageRelay = Relay<Data>(limit: 256)
     private let ending = Ending()
 
     init(name: String, link: Link, flow: FrameFlow.Configuration) {
         self.name = name
         self.link = link
-        (messages, messageSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
         pipeline = VideoPipeline(flow: flow) { [ending] output in
             switch output {
             case .screen(let screen):
@@ -50,10 +50,19 @@ public final class HostedViewer: Identifiable, Sendable {
     /// Streams until the viewer leaves, the source ends or something breaks. Returns
     /// when the source has ended, throws in all other cases.
     func stream(_ source: any FrameSource, options: CaptureOptions, parser: MessageParser) async throws {
-        defer {
-            pipeline.stop()
-            messageSink.finish()
+        let result: Result<Void, any Error>
+        do {
+            result = .success(try await streamUntilEnd(source, options: options, parser: parser))
+        } catch {
+            result = .failure(error)
         }
+        messageRelay.finish()
+        link.close()
+        await pipeline.stop()
+        try result.get()
+    }
+
+    private func streamUntilEnd(_ source: any FrameSource, options: CaptureOptions, parser: MessageParser) async throws {
         do {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 group.addTask { await self.captureUntilEnd(source, options: options) }
@@ -131,7 +140,7 @@ public final class HostedViewer: Identifiable, Sendable {
                 }
                 if isFree { link.send(.pong(stamp)) { isAnswering.withLock { $0 = false } } }
             case .app(let data):
-                messageSink.yield(data)
+                messageRelay.yield(data)
             default:
                 throw NearglassError.malformedMessage
             }

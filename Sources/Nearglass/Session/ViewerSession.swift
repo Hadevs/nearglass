@@ -24,17 +24,22 @@ final class ViewerSession: Sendable {
     private let link: Link
     private let name: String
     private let sink: any FrameSink
-    private let messages: AsyncStream<Data>.Continuation
+    private let messages: Relay<Data>
+    private let onWelcome: @Sendable () -> Void
     private let updateSink: AsyncStream<Update>.Continuation
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let start = ContinuousClock.now
 
-    init(link: Link, name: String, sink: any FrameSink, messages: AsyncStream<Data>.Continuation) {
+    /// - Parameter onWelcome: called before the first message of the app is passed on, so
+    ///   that it can be answered at once.
+    init(link: Link, name: String, sink: any FrameSink, messages: Relay<Data>, onWelcome: @escaping @Sendable () -> Void) {
         self.link = link
         self.name = name
         self.sink = sink
         self.messages = messages
-        (updates, updateSink) = AsyncStream.makeStream()
+        self.onWelcome = onWelcome
+        // Limited, so that a host cannot fill the memory with them.
+        (updates, updateSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(64))
     }
 
     /// Returns only by throwing.
@@ -60,7 +65,12 @@ final class ViewerSession: Sendable {
         try await link.receive(with: &parser) { message in
             switch message {
             case .welcome(let hostName):
-                state.withLock { $0.isWelcome = true }
+                let isFirst = state.withLock { state in
+                    defer { state.isWelcome = true }
+                    return !state.isWelcome
+                }
+                guard isFirst else { throw NearglassError.malformedMessage }
+                onWelcome()
                 updateSink.yield(.connected(hostName: hostName))
             case .goodbye(let reason):
                 throw NearglassError.closedByHost(reason)

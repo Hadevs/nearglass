@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// How to capture. The host passes these on to its source.
 public struct CaptureOptions: Equatable, Sendable {
-    /// The long side of the video in pixels. Larger screens are scaled down.
+    /// The long side of the video in pixels, at most 4096. Larger screens are scaled down.
     ///
     /// This is the main lever on latency: encoding time grows with the number of pixels.
     public var maximumDimension: Int

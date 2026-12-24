@@ -50,7 +50,7 @@ final class VideoPipeline: @unchecked Sendable {
         queue.async { [self] in
             guard !isStopped else { return }
             self.picture = picture
-            let screen = ScreenInfo(pointSize: picture.pointSize, pixelSize: picture.pixelSize)
+            let screen = ScreenInfo(pointSize: picture.pointSize, pixelSize: picture.pixelSize.fitted(to: H264Encoder.maximumDimension))
             if screen.pixelSize != self.screen?.pixelSize { replaceEncoder() }
             if screen != self.screen {
                 self.screen = screen
@@ -73,15 +73,22 @@ final class VideoPipeline: @unchecked Sendable {
         queue.async { [self] in perform(pacer.keyframeRequested(at: .now)) }
     }
 
-    func stop() {
+    /// Returns once the encoder is gone. The system can only hold so many, and viewers
+    /// that come and go fast would pile them up.
+    func stop() async {
+        let (closed, closing) = AsyncStream.makeStream(of: Void.self)
         queue.async { [self] in
             isStopped = true
             generation += 1
             refinement?.cancel()
-            encoder?.invalidate()
-            encoder = nil
             picture = nil
+            guard let encoder else { return closing.finish() }
+            self.encoder = nil
+            encoder.invalidate { closing.finish() }
         }
+        // The caller may be cancelled, so another task does the waiting. Not for ever, in
+        // case the encoder is stuck.
+        await Task { try? await withTimeout(.seconds(2)) { for await _ in closed {} } }.value
     }
 
     var statistics: StreamStatistics {
@@ -96,9 +103,9 @@ final class VideoPipeline: @unchecked Sendable {
     // MARK: - On the queue
 
     private func perform(_ action: FramePacer.Action) {
-        guard case .encode(let forceKeyframe, let isCoarse) = action, let picture, !isStopped else { return }
+        guard case .encode(let forceKeyframe, let isCoarse) = action, let picture, let screen, !isStopped else { return }
         do {
-            try (encoder ?? makeEncoder(for: picture.pixelSize))
+            try (encoder ?? makeEncoder(for: screen.pixelSize))
                 .encode(picture, forceKeyframe: forceKeyframe, isCoarse: isCoarse)
             refineLater()
         } catch {

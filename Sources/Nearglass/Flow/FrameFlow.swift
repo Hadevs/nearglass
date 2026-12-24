@@ -25,6 +25,8 @@ public struct FrameFlow: Sendable {
         /// Bits per second.
         public var bitrate: ClosedRange<Int>
         public var initialBitrate: Int
+        /// How many frames may be on their way at once. Within this range the limit follows
+        /// the round trip. It goes down to 1 for a moment now and then, to measure the empty link.
         public var framesInFlight: ClosedRange<Int>
 
         public init(
@@ -149,6 +151,8 @@ public struct FrameFlow: Sendable {
         // With pictures still in the encoder, it is the encoder that cannot keep up, and
         // a lower bitrate would not make it faster. While the floor is being measured,
         // the skipping is on purpose.
+        // One that waited a moment and goes out now was late, not skipped.
+        if isOpen, let last = pictures.last, last.wasSkipped, time - last.time < frameInterval / 2 { pictures.removeLast() }
         pictures.append((time, !isOpen && reserved == 0 && !isMeasuringFloor))
         pictures.removeAll { $0.time < time - Tuning.skipWindow }
         if isOpen { reserved += 1 }
@@ -201,6 +205,9 @@ public struct FrameFlow: Sendable {
 
     // MARK: - Rules
 
+    /// With everything fixed there is nothing to measure for.
+    private var isAdaptive: Bool { configuration.framesInFlight.count > 1 || configuration.bitrate.count > 1 }
+
     private var frameInterval: Double { 1 / Double(max(1, framesPerSecond)) }
 
     private mutating func measure(_ roundTrip: Double, wasAlone: Bool, at time: Double) {
@@ -212,7 +219,7 @@ public struct FrameFlow: Sendable {
         if roundTrip <= floor * 1.1 + 0.002 {
             floor = min(floor, roundTrip)
             floorSeenAt = time
-        } else if time - floorSeenAt > Tuning.floorLifetime {
+        } else if time - floorSeenAt > Tuning.floorLifetime, isAdaptive {
             isMeasuringFloor = true
         }
         // Not seen for a while: either the route has changed or there is a standing
@@ -242,7 +249,10 @@ public struct FrameFlow: Sendable {
             decreaseBitrate(at: time)
         } else if time - lastCongestion > Tuning.calmBeforeGrowth, time - lastChange > Tuning.growthInterval {
             let used = deliveries.reduce(0) { $0 + $1.bits } / Tuning.deliveryWindow
-            guard used >= Tuning.usedShare * Double(bitrate) else { return }
+            // A film has fewer pictures than the screen could show, and the encoder gives
+            // each of them no more than its share.
+            let share = min(1, Double(deliveries.count) / Tuning.deliveryWindow * frameInterval)
+            guard used >= Tuning.usedShare * Double(bitrate) * share else { return }
             increaseBitrate(at: time)
         }
     }

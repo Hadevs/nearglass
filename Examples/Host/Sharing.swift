@@ -23,8 +23,21 @@ final class Sharing {
     private(set) var problem: String?
     private(set) var ripples: [Ripple] = []
 
+    private var running: Task<Void, Never>?
+
     /// Shares until the task is cancelled.
     func run() async {
+        let earlier = running
+        let current = Task {
+            // Its port is free only once it has ended.
+            await earlier?.value
+            if !Task.isCancelled { await share() }
+        }
+        running = current
+        await withTaskCancellationHandler { await current.value } onCancel: { current.cancel() }
+    }
+
+    private func share() async {
         problem = nil
         let source: ScreenSource
         switch subject {

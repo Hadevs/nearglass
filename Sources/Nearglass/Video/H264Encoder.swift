@@ -9,8 +9,11 @@ import VideoToolbox
 /// Every picture comes out on its own, right after it went in: no reordering,
 /// no lookahead and no periodic keyframes. Where the low-latency encoder does
 /// not exist (some virtual machines), a regular one set up the same way is used.
+///
+/// A process can hold about 30 encoders. Beyond that the service of the system behind
+/// them stops answering all of them.
 public final class H264Encoder: @unchecked Sendable {
-    /// What became of a picture handed to ``encode(_:forceKeyframe:)``.
+    /// What became of a picture handed to ``encode(_:forceKeyframe:isCoarse:)``.
     public enum Output: Sendable {
         case frame(EncodedFrame)
         /// The encoder left the picture out. Asked for a keyframe, ask again.
@@ -26,6 +29,10 @@ public final class H264Encoder: @unchecked Sendable {
     /// Also the pace at which the pipeline does that.
     static let repeatInterval = 0.06
 
+    /// The low-latency encoder starts with larger pictures too, but then fails on each of them.
+    static let maximumDimension = 4096
+
+    /// The size of the video.
     public let size: PixelSize
     /// Whether the hardware low-latency encoder is in use.
     public let isLowLatency: Bool
@@ -43,7 +50,8 @@ public final class H264Encoder: @unchecked Sendable {
     private let onOutput: @Sendable (Output) -> Void
 
     /// - Parameters:
-    ///   - size: the size to encode at. Pictures of another size are scaled.
+    ///   - size: the size to encode at. Pictures of another size are scaled. One with a side
+    ///     above 4096 is brought down to that.
     ///   - framesPerSecond: the rate to expect. Other rates work, with a bitrate that is off.
     ///   - bitrate: the target in bits per second. See ``setBitrate(_:)``.
     ///   - firstID: the id of the first frame, for carrying on after another encoder.
@@ -53,6 +61,7 @@ public final class H264Encoder: @unchecked Sendable {
         onOutput: @escaping @Sendable (Output) -> Void
     ) throws {
         let start = ContinuousClock.now
+        let size = size.fitted(to: Self.maximumDimension)
         (session, isLowLatency) = try Self.makeSession(for: size)
         Self.configure(session, framesPerSecond: framesPerSecond, bitrate: bitrate, isLowLatency: isLowLatency)
         let milliseconds = Int(start.duration(to: .now) / .milliseconds(1))
@@ -85,10 +94,14 @@ public final class H264Encoder: @unchecked Sendable {
     }
 
     /// Stops encoding. Pictures still inside are thrown away.
-    public func invalidate() {
+    public func invalidate() { invalidate {} }
+
+    /// - Parameter completion: called when the system has let go of the encoder.
+    func invalidate(completion: @escaping @Sendable () -> Void) {
         queue.async { [self] in
             isInvalidated = true
             VTCompressionSessionInvalidate(session)
+            completion()
         }
     }
 
@@ -108,8 +121,9 @@ public final class H264Encoder: @unchecked Sendable {
         let status = VTCompressionSessionEncodeFrame(
             session, imageBuffer: frame.pixelBuffer, presentationTimeStamp: time, duration: .invalid,
             frameProperties: options, infoFlagsOut: nil
-        ) { @Sendable [weak self] status, _, sample in
-            self?.finish(status: status, sample: sample, microseconds: microseconds, wasKeyframe: forceKeyframe)
+        ) { @Sendable [self] status, _, sample in
+            // Keeps the encoder until the picture is answered, even when nobody else does.
+            finish(status: status, sample: sample, microseconds: microseconds, wasKeyframe: forceKeyframe)
         }
         if status != noErr { onOutput(.failed(.videoToolbox(status), wasKeyframe: forceKeyframe)) }
     }
@@ -162,7 +176,7 @@ public final class H264Encoder: @unchecked Sendable {
     static func warmUp() { _ = warmth }
 
     /// Runs once. On a queue, because it blocks its thread and Swift has only a few of those.
-    private static let warmth: Void = DispatchQueue.global(qos: .utility).async {
+    private static let warmth: Void = DispatchQueue.global(qos: .userInitiated).async {
         _ = try? H264Encoder(size: PixelSize(width: 640, height: 360), framesPerSecond: 60, bitrate: 1_000_000) { _ in }
     }
 

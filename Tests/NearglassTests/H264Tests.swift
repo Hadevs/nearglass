@@ -10,7 +10,7 @@ let hasLowLatencyEncoder: Bool = {
     return encoder?.isLowLatency ?? false
 }()
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .serialized)
 struct H264Tests {
     private static let size = PixelSize(width: 320, height: 180)
 
@@ -114,6 +114,26 @@ struct H264Tests {
         }
         let coarse = try await jump(isCoarse: true), fine = try await jump(isCoarse: false)
         #expect(coarse * 3 < fine * 2, "coarse \(coarse) bytes, fine \(fine) bytes")
+    }
+
+    /// The low-latency encoder would accept the size and then fail on every picture.
+    @Test(.enabled(if: hasLowLatencyEncoder, "takes too long in software"))
+    func pictureThatIsTooLargeIsBroughtDown() async throws {
+        let size = PixelSize(width: 5120, height: 2880), bench = try Bench(size: size, bitrate: 20_000_000)
+        #expect(bench.encoder.size == PixelSize(width: 4096, height: 2304))
+        let decoded = try H264Decoder().decode(try await bench.encode(TestPicture.flat(size, luma: 90)))
+        #expect(decoded.pixelSize == bench.encoder.size)
+        #expect(abs(TestPicture.averageLuma(decoded) - 90) < 3)
+    }
+
+    @Test func releasedEncoderStillAnswers() async throws {
+        let outputs = Recorder<H264Encoder.Output>()
+        do {
+            let encoder = try H264Encoder(size: Self.size, framesPerSecond: 60, bitrate: 1_000_000) { outputs.add($0) }
+            encoder.encode(TestPicture.flat(Self.size, luma: 90))
+            encoder.encode(TestPicture.flat(Self.size, luma: 120))
+        }
+        try await eventually("both pictures are answered") { outputs.count == 2 }
     }
 
     @Test func invalidatedEncoderStaysSilent() async throws {

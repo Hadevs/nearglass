@@ -34,7 +34,8 @@ extension ScreenView: NSViewRepresentable {
 
         public override func layout() {
             super.layout()
-            content?.setFrameWithoutAnimation(bounds)
+            // The picture may be in another view by now.
+            if let content, content.superlayer === layer { content.setFrameWithoutAnimation(bounds) }
         }
     }
 }
@@ -59,7 +60,8 @@ extension ScreenView: UIViewRepresentable {
 
         public override func layoutSubviews() {
             super.layoutSubviews()
-            content?.setFrameWithoutAnimation(bounds)
+            // The picture may be in another view by now.
+            if let content, content.superlayer === layer { content.setFrameWithoutAnimation(bounds) }
         }
     }
 }

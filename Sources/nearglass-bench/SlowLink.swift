@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Network
 import os
@@ -70,3 +71,4 @@ final class SlowLink: Sendable {
         }
     }
 }
+#endif

@@ -19,7 +19,8 @@ struct RateMeter {
 
     mutating func add(bytes: Int, at now: ContinuousClock.Instant = .now) {
         frames.append((now, bytes))
-        trim(at: now)
+        // Not for every frame: with a great many of them that would take longer than showing them.
+        if let first = frames.first, first.time.duration(to: now) > Self.window * 2 { trim(at: now) }
     }
 
     mutating func rates(at now: ContinuousClock.Instant = .now) -> (framesPerSecond: Double, bitsPerSecond: Int) {
