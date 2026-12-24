@@ -133,17 +133,17 @@ The bytes on the wire are described in [PROTOCOL.md](PROTOCOL.md).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/latency-dark.svg">
-    <img src="docs/images/latency-light.svg" width="880" alt="Line chart of the age of each picture over 15 seconds. While the link is limited to 4 Mbit/s, the age grows to almost four seconds when every picture is queued, and stays close to zero with Nearglass.">
+    <img src="docs/images/latency-light.svg" width="880" alt="Line chart of the age of each picture over 15 seconds. While the link is limited to 4 Mbit/s, the age grows to almost two seconds when every picture is queued, and stays below a tenth of a second with Nearglass.">
   </picture>
 </p>
 
 | 1920x1080, a page of text that scrolls | Pictures per second | Median | 95 % | Oldest |
 | --- | --: | --: | --: | --: |
-| No limit | 108 | 10.7 ms | 12.4 ms | 15.3 ms |
-| Link limited to 4 Mbit/s | 102 | 16.6 ms | 31.8 ms | 121 ms |
-| The same without flow control | 27 | 1988 ms | 3709 ms | 3803 ms |
+| No limit | 58 | 13.9 ms | 16.1 ms | 108 ms |
+| Link limited to 4 Mbit/s | 57 | 23.0 ms | 47.9 ms | 84 ms |
+| The same without flow control | 36 | 968 ms | 1830 ms | 1933 ms |
 
-MacBook Pro with M5, macOS 27.3, a 200 Hz display. **This is one Mac talking to itself.** It does not include Wi-Fi or the time until the viewer's display shows the picture, so expect more between two devices. Your numbers:
+MacBook Pro with M5, macOS 27.3, a 60 Hz display. **This is one Mac talking to itself.** It does not include Wi-Fi or the time until the viewer's display shows the picture, so expect more between two devices. Your numbers:
 
 ```sh
 swift run -c release nearglass-bench
