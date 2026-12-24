@@ -1,4 +1,5 @@
 import CoreMedia
+import CoreVideo
 import Foundation
 import Testing
 @testable import Nearglass
@@ -40,6 +41,14 @@ struct H264Tests {
         let decoded = try decoder.decode(try await bench.encode(picture))
         #expect(decoded.pixelSize == Self.size)
         #expect(abs(TestPicture.averageLuma(decoded) - Double(luma)) < 3)
+    }
+
+    @Test func streamSaysWhichColoursItHas() async throws {
+        let decoded = try H264Decoder().decode(try await Bench().encode(TestPicture.flat(Self.size, luma: 90)))
+        func label(_ key: CFString) -> String? { CVBufferCopyAttachment(decoded.pixelBuffer, key, nil) as? String }
+        #expect(label(kCVImageBufferColorPrimariesKey) == kCVImageBufferColorPrimaries_ITU_R_709_2 as String)
+        #expect(label(kCVImageBufferTransferFunctionKey) == kCVImageBufferTransferFunction_sRGB as String)
+        #expect(label(kCVImageBufferYCbCrMatrixKey) == kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String)
     }
 
     @Test func decodedPictureKeepsItsCaptureTime() async throws {

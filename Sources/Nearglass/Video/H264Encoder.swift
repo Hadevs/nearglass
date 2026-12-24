@@ -199,6 +199,11 @@ public final class H264Encoder: @unchecked Sendable {
             // is a burst of data that nobody needs.
             kVTCompressionPropertyKey_MaxKeyFrameInterval: Int32.max,
             kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: 0,
+            // Written into the stream. Without them the decoder guesses from the size of
+            // the picture, and small windows come out with the wrong colours.
+            kVTCompressionPropertyKey_ColorPrimaries: kCVImageBufferColorPrimaries_ITU_R_709_2,
+            kVTCompressionPropertyKey_TransferFunction: kCVImageBufferTransferFunction_sRGB,
+            kVTCompressionPropertyKey_YCbCrMatrix: kCVImageBufferYCbCrMatrix_ITU_R_709_2,
         ]
         #if os(macOS)
         properties[kVTCompressionPropertyKey_MaximizePowerEfficiency] = false

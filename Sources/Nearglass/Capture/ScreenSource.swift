@@ -158,6 +158,9 @@ private final class CaptureOutput: NSObject, SCStreamOutput, SCStreamDelegate, S
               let pixelBuffer = sample.imageBuffer else { return }
         // A window that was resized would be squeezed into the old shape.
         guard hasSameShape(info) else { return sink.finish(throwing: ShapeChanged()) }
+        // The values are sRGB, as asked for, but the label says Rec. 709. An encoder that
+        // believes it converts every picture and makes it brighter.
+        CVBufferSetAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
         sink.yield(CapturedFrame(pixelBuffer: pixelBuffer, captureTime: sample.presentationTimeStamp, pointSize: pointSize))
     }
 

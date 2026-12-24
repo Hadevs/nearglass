@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CoreImage
 import Nearglass
 import Testing
 
@@ -35,6 +36,32 @@ struct ScreenSourceTests {
             #expect(frame.pixelSize == PixelSize(width: 200, height: 150))
             break
         }
+    }
+
+    /// A small window, because for those a decoder without labels guesses other colours.
+    @Test func viewerSeesTheColoursOfTheWindow() async throws {
+        let window = makeWindow(size: CGSize(width: 400, height: 300))
+        defer { window.close() }
+        window.backgroundColor = NSColor(srgbRed: 200 / 255, green: 60 / 255, blue: 90 / 255, alpha: 1)
+        let capture = try await ScreenSource.ownWindow(CGWindowID(window.windowNumber)).capture(CaptureOptions())
+        for try await frame in capture.frames {
+            let outputs = Recorder<H264Encoder.Output>()
+            let encoder = try H264Encoder(size: frame.pixelSize, framesPerSecond: 60, bitrate: 8_000_000) { outputs.add($0) }
+            encoder.encode(frame)
+            try await eventually("the picture is encoded") { outputs.count > 0 }
+            guard case .frame(let encoded) = outputs.all[0] else { throw NearglassError.videoToolbox(-1) }
+            let colour = Self.colour(of: try H264Decoder().decode(encoded))
+            #expect(zip(colour, [200, 60, 90]).allSatisfy { abs($0 - $1) <= 4 }, "\(colour)")
+            break
+        }
+    }
+
+    private static func colour(of frame: CapturedFrame) -> [Int] {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        CIContext().render(
+            CIImage(cvPixelBuffer: frame.pixelBuffer), toBitmap: &pixel, rowBytes: 4,
+            bounds: CGRect(x: 100, y: 100, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return pixel.prefix(3).map(Int.init)
     }
 
     @Test func resizedWindowEndsTheCaptureAndTheNextOneHasTheNewSize() async throws {
