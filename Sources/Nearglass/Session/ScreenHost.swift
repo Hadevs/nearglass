@@ -48,7 +48,8 @@ public actor ScreenHost {
         static let newConnections = 16
     }
 
-    /// What happens on this host. For one reader; keeps the newest 64 events until they are read.
+    /// What happens on this host. For one reader; keeps the newest 64 events until they
+    /// are read. Goes on over several runs and ends when the host is released.
     public nonisolated let events: AsyncStream<Event>
 
     private let source: any FrameSource
@@ -66,6 +67,8 @@ public actor ScreenHost {
         (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(64))
     }
 
+    deinit { eventSink.finish() }
+
     /// Listens and streams until the task is cancelled. Throws when it cannot listen.
     ///
     /// Trouble with a single viewer ends only that viewer's stream and shows up as an ``Event``.
@@ -82,18 +85,34 @@ public actor ScreenHost {
         if configuration.isAdvertised {
             listener.service = NWListener.Service(name: configuration.name, type: Wire.bonjourType)
         }
-        defer { listener.cancel() }
-
-        try await withThrowingDiscardingTaskGroup { group in
-            for try await connection in connections(of: listener) {
-                group.addTask { await self.serve(Link(connection, isEncrypted: key != nil)) }
-            }
-            group.cancelAll()
+        let (closed, closing) = AsyncStream.makeStream(of: Void.self)
+        var failure: (any Error)?
+        do {
+            try await serve(connections(of: listener, closing: closing), isEncrypted: key != nil)
+        } catch {
+            failure = error
         }
+
+        // The port is free only when the listener says so. The task may be cancelled, so
+        // another one has to do the waiting.
+        listener.cancel()
+        await Task { for await _ in closed {} }.value
+        if let failure { throw failure }
         try Task.checkCancellation()
     }
 
-    private nonisolated func connections(of listener: NWListener) -> AsyncThrowingStream<NWConnection, any Error> {
+    private func serve(_ connections: AsyncThrowingStream<NWConnection, any Error>, isEncrypted: Bool) async throws {
+        try await withThrowingDiscardingTaskGroup { group in
+            for try await connection in connections {
+                group.addTask { await self.serve(Link(connection, isEncrypted: isEncrypted)) }
+            }
+            group.cancelAll()
+        }
+    }
+
+    private nonisolated func connections(
+        of listener: NWListener, closing: AsyncStream<Void>.Continuation
+    ) -> AsyncThrowingStream<NWConnection, any Error> {
         let (connections, sink) = AsyncThrowingStream.makeStream(
             of: NWConnection.self, bufferingPolicy: .bufferingOldest(Limits.newConnections))
         listener.newConnectionHandler = { @Sendable connection in
@@ -108,6 +127,7 @@ public actor ScreenHost {
                 sink.finish(throwing: error)
             case .cancelled:
                 sink.finish()
+                closing.finish()
             default:
                 break
             }

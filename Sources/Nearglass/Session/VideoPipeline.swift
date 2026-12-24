@@ -16,7 +16,7 @@ final class VideoPipeline: @unchecked Sendable {
 
     private static let maximumFailures = 5
     /// No new picture for this long means that the screen is still.
-    private static let stillness = DispatchTimeInterval.milliseconds(60)
+    private static let stillness = H264Encoder.repeatInterval
 
     private let queue = DispatchQueue(label: "nearglass.pipeline", qos: .userInteractive)
     private let onOutput: @Sendable (Output) -> Void

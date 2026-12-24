@@ -77,6 +77,9 @@ public struct FrameFlow: Sendable {
         /// How long the round trip of the empty link is trusted before it is
         /// measured again.
         static let floorLifetime = 10.0
+        /// A keyframe that takes longer than this has filled the link, so its size and
+        /// its time tell what the link can carry.
+        static let slowKeyframe = 0.25
         static let maximumHistory = 256
     }
 
@@ -126,7 +129,7 @@ public struct FrameFlow: Sendable {
         self.framesPerSecond = framesPerSecond
         bitrate = min(max(configuration.initialBitrate, configuration.bitrate.lowerBound), configuration.bitrate.upperBound)
         bitrateBeforeCongestion = bitrate
-        limit = min(max(4, configuration.framesInFlight.lowerBound), configuration.framesInFlight.upperBound)
+        limit = min(max(2, configuration.framesInFlight.lowerBound), configuration.framesInFlight.upperBound)
     }
 
     /// Frames sent or being encoded, and not confirmed yet.
@@ -143,9 +146,10 @@ public struct FrameFlow: Sendable {
     public mutating func reserve(at now: ContinuousClock.Instant = .now) -> Bool {
         let time = seconds(at: now)
         let isOpen = isOpen
-        // With pictures still in the encoder, it is the encoder that cannot keep up.
-        // A lower bitrate would not make it faster.
-        pictures.append((time, !isOpen && reserved == 0))
+        // With pictures still in the encoder, it is the encoder that cannot keep up, and
+        // a lower bitrate would not make it faster. While the floor is being measured,
+        // the skipping is on purpose.
+        pictures.append((time, !isOpen && reserved == 0 && !isMeasuringFloor))
         pictures.removeAll { $0.time < time - Tuning.skipWindow }
         if isOpen { reserved += 1 }
         return isOpen
@@ -185,10 +189,13 @@ public struct FrameFlow: Sendable {
         frames.removeSubrange(...index)
 
         let roundTrip = time - frame.sentAt
-        guard frame.isMeasured else { return Confirmation(roundTrip: .seconds(roundTrip)) }
-        measure(roundTrip, wasAlone: frame.wasAlone, at: time)
         let before = bitrate
-        adaptBitrate(at: time)
+        if frame.isMeasured {
+            measure(roundTrip, wasAlone: frame.wasAlone, at: time)
+            adaptBitrate(at: time)
+        } else if frame.isKeyframe, frame.wasAlone, roundTrip > Tuning.slowKeyframe {
+            learnBitrate(from: frame, roundTrip: roundTrip, at: time)
+        }
         return Confirmation(roundTrip: .seconds(roundTrip), newBitrate: bitrate == before ? nil : bitrate)
     }
 
@@ -216,7 +223,11 @@ public struct FrameFlow: Sendable {
             floorSeenAt = time
             isMeasuringFloor = false
         }
-        let needed = Int((floor / frameInterval).rounded(.up)) + 1
+        // On a slow link even the floor is mostly the time that one frame takes. So the
+        // limit grows only as far as the link has shown that it can carry several at once.
+        let share = roundTrip > 0 ? floor / roundTrip : 1
+        let carried = Double(deliveries.count { $0.time > time - roundTrip }) * share
+        let needed = min(Int((floor / frameInterval).rounded(.up)), max(limit - 1, Int(carried.rounded(.up)))) + 1
         limit = isMeasuringFloor ? 1 : min(max(needed, configuration.framesInFlight.lowerBound), configuration.framesInFlight.upperBound)
     }
 
@@ -251,8 +262,19 @@ public struct FrameFlow: Sendable {
             next = min(next, max(Double(bitrate) * Tuning.largestDrop, delivered * Tuning.deliveredShare))
         }
         isFirstDrop = false
+        // These were skipped at the old bitrate and say nothing about the new one.
+        pictures.removeAll()
         lastChange = time
         bitrate = max(configuration.bitrate.lowerBound, Int(next))
+    }
+
+    /// Every stream starts with a keyframe and a guess at the bitrate. On a slow link
+    /// this corrects the guess before the next frames fill it up.
+    private mutating func learnBitrate(from keyframe: Frame, roundTrip: Double, at time: Double) {
+        let carried = Int(keyframe.bits / roundTrip * Tuning.backoff)
+        guard carried < bitrate else { return }
+        lastChange = time
+        bitrate = max(configuration.bitrate.lowerBound, carried)
     }
 
     private mutating func increaseBitrate(at time: Double) {

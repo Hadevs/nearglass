@@ -9,7 +9,7 @@ import ScreenCaptureKit
 /// Capturing the screen or windows of other apps needs the Screen Recording
 /// permission. An app may capture its own windows without it: see ``ownWindow(_:)``.
 public struct ScreenSource: FrameSource {
-    private let makeFilter: @Sendable () async throws -> SCContentFilter
+    fileprivate let makeFilter: @Sendable () async throws -> SCContentFilter
 
     /// Captures anything ScreenCaptureKit can describe, for example a display without
     /// some apps, or what the user picked in `SCContentSharingPicker`.
@@ -83,16 +83,16 @@ extension FrameSource where Self == ScreenSource {
 
     /// Any window by its number, also while other windows cover it.
     public static func window(_ id: CGWindowID) -> Self {
-        ScreenSource { try .window(id, in: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)) }
+        ScreenSource {
+            try await .window(id) { try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) }
+        }
     }
 
     /// A window of this app, by its `windowNumber`. Needs no permission on macOS 14.4 and later.
     public static func ownWindow(_ id: CGWindowID) -> Self {
         ScreenSource {
-            guard #available(macOS 14.4, *) else {
-                return try .window(id, in: try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false))
-            }
-            return try .window(id, in: try await SCShareableContent.currentProcess)
+            guard #available(macOS 14.4, *) else { return try await window(id).makeFilter() }
+            return try await .window(id) { try await SCShareableContent.currentProcess }
         }
     }
 }
@@ -104,9 +104,15 @@ private extension SCContentFilter {
         return SCContentFilter(display: display, excludingWindows: [])
     }
 
-    static func window(_ id: CGWindowID, in content: SCShareableContent) throws -> SCContentFilter {
-        guard let window = content.windows.first(where: { $0.windowID == id }) else { throw NearglassError.nothingToCapture }
-        return SCContentFilter(desktopIndependentWindow: window)
+    static func window(_ id: CGWindowID, in content: () async throws -> SCShareableContent) async throws -> SCContentFilter {
+        // A window that was just opened takes a moment to show up.
+        for _ in 0..<10 {
+            if let window = try await content().windows.first(where: { $0.windowID == id }) {
+                return SCContentFilter(desktopIndependentWindow: window)
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw NearglassError.nothingToCapture
     }
 }
 

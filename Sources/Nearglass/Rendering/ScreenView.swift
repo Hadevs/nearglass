@@ -24,6 +24,8 @@ extension ScreenView: NSViewRepresentable {
 
         func show(_ content: CALayer) {
             guard content !== self.content || content.superlayer !== layer else { return }
+            // A layer that has moved on to another view stays there.
+            if let old = self.content, old !== content, old.superlayer === layer { old.removeFromSuperlayer() }
             wantsLayer = true
             self.content = content
             layer?.addSublayer(content)
@@ -48,6 +50,8 @@ extension ScreenView: UIViewRepresentable {
 
         func show(_ content: CALayer) {
             guard content !== self.content || content.superlayer !== layer else { return }
+            // A layer that has moved on to another view stays there.
+            if let old = self.content, old !== content, old.superlayer === layer { old.removeFromSuperlayer() }
             self.content = content
             layer.addSublayer(content)
             setNeedsLayout()

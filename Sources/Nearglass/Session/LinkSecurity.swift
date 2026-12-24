@@ -62,6 +62,12 @@ public struct SharedKey: Equatable, Sendable {
     }
 }
 
+/// Keeps the secret out of logs and crash reports.
+extension SharedKey: CustomStringConvertible, CustomReflectable {
+    public var description: String { "SharedKey(\(rawBytes.count) bytes)" }
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
 /// How a connection is protected. There is no default: plaintext has to be asked for by name.
 public struct LinkSecurity: Sendable {
     private enum Mode {
@@ -90,6 +96,19 @@ public struct LinkSecurity: Sendable {
         case .plaintext: nil
         }
     }
+}
+
+/// Keeps the code and the key out of logs and crash reports.
+extension LinkSecurity: CustomStringConvertible, CustomReflectable {
+    public var description: String {
+        switch mode {
+        case .key: "LinkSecurity.key"
+        case .code: "LinkSecurity.code"
+        case .plaintext: "LinkSecurity.insecurePlaintext"
+        }
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
 }
 
 enum Transport {

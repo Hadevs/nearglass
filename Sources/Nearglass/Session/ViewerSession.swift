@@ -13,6 +13,8 @@ final class ViewerSession: Sendable {
         var isWelcome = false
         var meter = RateMeter()
         var roundTrip: Duration?
+        /// The last frame could not be shown.
+        var needsKeyframe = false
         /// When a keyframe was last asked for, until one arrives.
         var keyframeRequest: ContinuousClock.Instant?
     }
@@ -84,6 +86,7 @@ final class ViewerSession: Sendable {
         let isShown = sink.consume(frame)
         state.withLock { state in
             state.meter.add(bytes: frame.data.count)
+            state.needsKeyframe = !isShown
             if isShown, frame.isKeyframe { state.keyframeRequest = nil }
         }
         link.send(.frameReceived(id: frame.id))
@@ -105,7 +108,9 @@ final class ViewerSession: Sendable {
             link.send(.ping(UInt64(clamping: Int64(start.duration(to: .now) / .nanoseconds(1)))))
             try await Task.sleep(for: Heartbeat.interval)
             guard state.withLock({ $0.isWelcome }) else { continue }
-            if sink.needsKeyframe { requestKeyframe() }
+            // The request may have been too early, and on a still screen no frame comes to
+            // repeat it.
+            if state.withLock({ $0.needsKeyframe }) || sink.needsKeyframe { requestKeyframe() }
             updateSink.yield(.statistics(state.withLock { state in
                 var statistics = StreamStatistics()
                 (statistics.framesPerSecond, statistics.bitsPerSecond) = state.meter.rates()

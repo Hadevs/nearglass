@@ -8,6 +8,11 @@ final class Link: Sendable {
     private let isEncrypted: Bool
     private let queue = DispatchQueue(label: "nearglass.link", qos: .userInteractive)
     private let lastReceived = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+    private let unsentBytes = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Far more than the flow control lets wait. Only a peer that confirms frames without
+    /// reading them gets here, or an app that sends messages without a break.
+    private static let maximumUnsentBytes = 32 << 20
 
     init(_ connection: NWConnection, isEncrypted: Bool) {
         self.connection = connection
@@ -22,9 +27,10 @@ final class Link: Sendable {
     /// Connects and finishes the TLS handshake.
     func open(timeout: Duration) async throws {
         try await withTimeout(timeout) { [self] in
+            let once = OneShot()
             try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                    let once = OneShot(continuation)
+                    once.wait(with: continuation)
                     connection.stateUpdateHandler = { @Sendable state in
                         switch state {
                         case .ready:
@@ -44,6 +50,8 @@ final class Link: Sendable {
                 }
             } onCancel: { [connection] in
                 connection.cancel()
+                // A connection that was cancelled before it started reports nothing.
+                once.resume(with: .failure(CancellationError()))
             }
         }
         guard !isEncrypted || Transport.isForwardSecret(connection) else {
@@ -54,9 +62,21 @@ final class Link: Sendable {
     }
 
     /// Hands a message to the connection and returns at once. Messages arrive in the
-    /// order of the calls.
+    /// order of the calls. `completion` is called when this one is on its way.
     func send(_ message: WireMessage, completion: (@Sendable () -> Void)? = nil) {
-        connection.send(content: message.encoded(), completion: completion.map { completion in .contentProcessed { _ in completion() } } ?? .idempotent)
+        let data = message.encoded()
+        let waiting = unsentBytes.withLock { bytes in
+            bytes += data.count
+            return bytes
+        }
+        guard waiting <= Self.maximumUnsentBytes else {
+            Log.session.error("closing a connection that takes nothing more")
+            return close()
+        }
+        connection.send(content: data, completion: .contentProcessed { [unsentBytes] _ in
+            unsentBytes.withLock { $0 -= data.count }
+            completion?()
+        })
     }
 
     /// Hands every incoming message to `handle` until it returns false. Throws when the
@@ -118,13 +138,15 @@ final class Link: Sendable {
     /// Network.framework keeps trying after these, but trying again will not help.
     private static func isFinal(_ error: NWError) -> Bool {
         switch error {
-        case .tls, .posix(.ECONNREFUSED): true
+        case .tls, .posix(.ECONNREFUSED), .posix(.ECONNRESET): true
         default: false
         }
     }
 
     private static func meaning(of error: NWError) -> any Error {
         switch error {
+        // The other side went away in the middle of the handshake.
+        case .tls(errSSLClosedGraceful), .tls(errSSLClosedNoNotify), .tls(errSSLClosedAbort): NearglassError.disconnected
         case .tls: NearglassError.wrongKey
         case .posix(.ECANCELED), .posix(.ECONNRESET), .posix(.ENOTCONN), .posix(.EPIPE): NearglassError.disconnected
         default: error
@@ -132,20 +154,44 @@ final class Link: Sendable {
     }
 }
 
-/// Resumes a continuation once, whichever of several callbacks comes first.
+/// Resumes a continuation with the first of several results, also when that one comes
+/// before the continuation.
 private final class OneShot: Sendable {
-    private let continuation: OSAllocatedUnfairLock<CheckedContinuation<Void, any Error>?>
+    private enum State {
+        case empty
+        case waiting(CheckedContinuation<Void, any Error>)
+        case early(Result<Void, any Error>)
+        case done
+    }
 
-    init(_ continuation: CheckedContinuation<Void, any Error>) {
-        self.continuation = OSAllocatedUnfairLock(initialState: continuation)
+    private let state = OSAllocatedUnfairLock(initialState: State.empty)
+
+    func wait(with continuation: CheckedContinuation<Void, any Error>) {
+        let early: Result<Void, any Error>? = state.withLock { state in
+            guard case .early(let result) = state else {
+                state = .waiting(continuation)
+                return nil
+            }
+            state = .done
+            return result
+        }
+        if let early { continuation.resume(with: early) }
     }
 
     func resume(with result: Result<Void, any Error>) {
-        let continuation = continuation.withLock { current in
-            defer { current = nil }
-            return current
+        let waiting: CheckedContinuation<Void, any Error>? = state.withLock { state in
+            switch state {
+            case .empty:
+                state = .early(result)
+                return nil
+            case .waiting(let continuation):
+                state = .done
+                return continuation
+            case .early, .done:
+                return nil
+            }
         }
-        continuation?.resume(with: result)
+        waiting?.resume(with: result)
     }
 }
 

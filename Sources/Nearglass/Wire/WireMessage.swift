@@ -8,10 +8,12 @@ enum Wire {
     static let bonjourType = "_nearglass._tcp"
     /// The largest message each side accepts, without the length prefix.
     static let maximumHello = 4 << 10
-    static let maximumFromViewer = 1 << 20
+    static let maximumFromViewer = 64 << 10
     static let maximumFromHost = 16 << 20
-    /// Names and reasons end up on screen: longer ones are cut.
-    static let maximumTextLength = 256
+    /// Of an app message. The same both ways, so that it does not depend on who sends it.
+    static let maximumAppMessage = maximumFromViewer - 1
+    /// Names and reasons end up on screen: longer ones are cut, at both ends. In bytes.
+    static let maximumTextLength = 1 << 10
 }
 
 /// Everything that crosses the connection.
@@ -50,7 +52,7 @@ extension WireMessage {
             kind = .hello
             body.raw(Wire.magic)
             body.integer(version)
-            body.string(name)
+            body.string(name.shortened)
         case .frameReceived(let id):
             kind = .frameReceived
             body.integer(id)
@@ -62,10 +64,10 @@ extension WireMessage {
         case .welcome(let name):
             kind = .welcome
             body.integer(Wire.version)
-            body.string(name)
+            body.string(name.shortened)
         case .goodbye(let reason):
             kind = .goodbye
-            body.string(reason)
+            body.string(reason.shortened)
         case .screen(let screen):
             kind = .screen
             body.screen(screen)
@@ -132,6 +134,18 @@ extension WireMessage {
     }
 }
 
+private extension String {
+    /// Cut between two characters. One character can be very long, so bytes are counted.
+    var shortened: String {
+        guard utf8.count > Wire.maximumTextLength else { return self }
+        var size = 0
+        return String(prefix { character in
+            size += character.utf8.count
+            return size <= Wire.maximumTextLength
+        })
+    }
+}
+
 private extension ByteWriter {
     mutating func screen(_ screen: ScreenInfo) {
         integer(Float(screen.pointSize.width).bitPattern)
@@ -142,9 +156,7 @@ private extension ByteWriter {
 }
 
 private extension ByteReader {
-    mutating func shortString() throws -> String {
-        String(try string().prefix(Wire.maximumTextLength))
-    }
+    mutating func shortString() throws -> String { try string().shortened }
 
     /// Sizes reach layout code, so NaN, infinite and empty ones are turned away here.
     mutating func screen() throws -> ScreenInfo {

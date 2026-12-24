@@ -4,7 +4,9 @@ import QuartzCore
 
 @main
 enum Bench {
-    private static let warmUp = 2.0
+    private static let patience: Duration = .seconds(20)
+    /// The first seconds go into finding the bitrate.
+    private static let warmUp: Duration = .seconds(2)
 
     @MainActor
     static func main() async {
@@ -40,12 +42,15 @@ enum Bench {
         let viewing = Task { try await viewer.stream(from: address) }
         defer { viewing.cancel() }
 
-        try await Task.sleep(for: .seconds(warmUp))
-        guard case .streaming(let screen) = viewer.state else {
-            // Either it has failed, which is thrown here, or no picture came.
-            viewing.cancel()
-            return try await viewing.value
+        let connecting = ContinuousClock.now
+        while sink.frames.isEmpty {
+            guard connecting.duration(to: .now) < patience else { throw UsageError(description: "no picture after \(patience)") }
+            if case .failed = viewer.state { return try await viewing.value }
+            try await Task.sleep(for: .milliseconds(5))
         }
+        print("start     first frame after \(Int(connecting.duration(to: .now) / .milliseconds(1))) ms")
+        try await Task.sleep(for: warmUp)
+        guard case .streaming(let screen) = viewer.state else { return try await viewing.value }
         let start = CACurrentMediaTime(), drawnBefore = window.drawnFrames
         if let megabits = options.linkMegabits {
             try await Task.sleep(for: .seconds(options.seconds / 3))

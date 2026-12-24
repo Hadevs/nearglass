@@ -8,7 +8,7 @@ public final class HostedViewer: Identifiable, Sendable {
     /// What the viewer calls itself. Show it, but do not trust it.
     public let name: String
     /// What the viewer sent with ``ScreenViewer/send(_:)``. For one reader; keeps the
-    /// newest 1024 messages until they are read.
+    /// newest 256 messages until they are read.
     public let messages: AsyncStream<Data>
 
     private let link: Link
@@ -19,7 +19,7 @@ public final class HostedViewer: Identifiable, Sendable {
     init(name: String, link: Link, flow: FrameFlow.Configuration) {
         self.name = name
         self.link = link
-        (messages, messageSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1024))
+        (messages, messageSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
         pipeline = VideoPipeline(flow: flow) { [ending] output in
             switch output {
             case .screen(let screen):
@@ -34,9 +34,12 @@ public final class HostedViewer: Identifiable, Sendable {
 
     public var statistics: StreamStatistics { pipeline.statistics }
 
-    /// Sends anything your app needs, up to 1 MB less one byte, in order with other messages.
+    /// Sends anything your app needs, up to 65535 bytes, in order with other messages.
+    ///
+    /// Once the viewer has left, nothing happens. A viewer that stops reading is
+    /// disconnected when 32 MB are waiting.
     public func send(_ message: Data) throws {
-        guard message.count < Wire.maximumFromViewer else { throw NearglassError.messageTooLarge(message.count) }
+        guard message.count <= Wire.maximumAppMessage else { throw NearglassError.messageTooLarge(message.count) }
         link.send(.app(message))
     }
 

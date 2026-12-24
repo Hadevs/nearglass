@@ -22,6 +22,10 @@ public final class H264Encoder: @unchecked Sendable {
     /// a jump. The scale ends at 51.
     private static let coarseQuantizer = 40
 
+    /// The time, and with it the bits, that a picture gets when it is encoded once more.
+    /// Also the pace at which the pipeline does that.
+    static let repeatInterval = 0.06
+
     public let size: PixelSize
     /// Whether the hardware low-latency encoder is in use.
     public let isLowLatency: Bool
@@ -48,8 +52,10 @@ public final class H264Encoder: @unchecked Sendable {
         size: PixelSize, framesPerSecond: Int, bitrate: Int, firstID: UInt32 = 1,
         onOutput: @escaping @Sendable (Output) -> Void
     ) throws {
+        let start = ContinuousClock.now
         (session, isLowLatency) = try Self.makeSession(for: size)
         Self.configure(session, framesPerSecond: framesPerSecond, bitrate: bitrate, isLowLatency: isLowLatency)
+        Log.video.info("encoder for \(size.width)x\(size.height) ready after \(start.duration(to: .now))")
         self.size = size
         self.onOutput = onOutput
         maximumStep = 1.5 / Double(max(1, framesPerSecond))
@@ -112,15 +118,16 @@ public final class H264Encoder: @unchecked Sendable {
     /// It gives a picture the bits for the time since the last one. After a pause that is
     /// a lot, and on a slow link it is a trap: large frames take long to arrive, so more
     /// pictures are skipped, so the next frame gets even larger. With a limit on the step
-    /// every frame stays small enough to arrive soon. Steps are never zero either, which
-    /// the encoder would refuse for a picture that is sent again.
+    /// every frame stays small enough to arrive soon. Encoding the
+    /// same picture again is there to make it sharper, so it gets the bits to do that.
     private func nextTimestamp(for captured: CMTime) -> CMTime {
         defer { lastCapture = captured }
         guard lastCapture.isValid else {
             lastTime = captured
             return lastTime
         }
-        let step = min(max((captured - lastCapture).seconds, 0.000_1), maximumStep)
+        let passed = (captured - lastCapture).seconds
+        let step = passed > 0 ? min(max(passed, 0.000_1), maximumStep) : Self.repeatInterval
         lastTime = lastTime + CMTime(seconds: step, preferredTimescale: 1_000_000)
         return lastTime
     }

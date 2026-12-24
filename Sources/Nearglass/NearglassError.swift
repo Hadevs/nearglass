@@ -9,7 +9,7 @@ public enum NearglassError: Error, Equatable, Sendable {
     case videoToolbox(OSStatus)
     /// The other side sent bytes that do not follow the protocol.
     case malformedMessage
-    /// The other side announced a message above the size limit.
+    /// A message is above the size limit, one of your own or one the other side announced.
     case messageTooLarge(Int)
     /// The other side speaks another version of the protocol.
     case incompatibleVersion(UInt8)
@@ -27,7 +27,7 @@ public enum NearglassError: Error, Equatable, Sendable {
     case disconnected
     /// There is no connection to send on.
     case notConnected
-    /// This host or viewer is already running.
+    /// This host is already running.
     case alreadyRunning
 }
 
@@ -37,7 +37,7 @@ extension NearglassError: LocalizedError {
         case .nothingToCapture: "There is no display or window to capture."
         case .videoToolbox(let status): "The H.264 codec failed (OSStatus \(status))."
         case .malformedMessage: "The other side sent data that does not follow the protocol."
-        case .messageTooLarge(let size): "The other side announced a message of \(size) bytes, which is above the limit."
+        case .messageTooLarge(let size): "A message of \(size) bytes is above the size limit."
         case .incompatibleVersion(let version): "The other side speaks protocol version \(version), this one speaks \(Wire.version)."
         case .closedByHost(let reason): reason
         case .timedOut: "The other side did not answer in time."

@@ -3,6 +3,9 @@ import Foundation
 import Network
 import Observation
 import os
+#if !os(macOS)
+import UIKit
+#endif
 
 /// Connects to a ``ScreenHost`` and shows its screen in a ``ScreenView``.
 ///
@@ -35,7 +38,7 @@ public final class ScreenViewer {
     /// Where the picture goes. ``ScreenView`` shows it; without SwiftUI, put it into a view yourself.
     @ObservationIgnored public let displayLayer: AVSampleBufferDisplayLayer
     /// What the host sent with ``HostedViewer/send(_:)``. For one reader; keeps the
-    /// newest 1024 messages until they are read.
+    /// newest 256 messages until they are read.
     @ObservationIgnored public let messages: AsyncStream<Data>
 
     @ObservationIgnored private let security: LinkSecurity
@@ -43,7 +46,7 @@ public final class ScreenViewer {
     @ObservationIgnored private let sink: any FrameSink
     @ObservationIgnored private let messageSink: AsyncStream<Data>.Continuation
     @ObservationIgnored private nonisolated let link = OSAllocatedUnfairLock<Link?>(initialState: nil)
-    @ObservationIgnored private var isRunning = false
+    @ObservationIgnored private var streaming: Task<Void, any Error>?
 
     /// - Parameters:
     ///   - security: the same as on the host.
@@ -52,21 +55,47 @@ public final class ScreenViewer {
     ///     them with ``H264Decoder`` and draw them yourself.
     public init(security: LinkSecurity, name: String? = nil, sink: (any FrameSink)? = nil) {
         self.security = security
-        self.name = name ?? ProcessInfo.processInfo.hostName
+        self.name = name ?? Self.deviceName
         displayLayer = AVSampleBufferDisplayLayer()
         displayLayer.videoGravity = .resizeAspect
         self.sink = sink ?? FrameRenderer(layer: displayLayer)
-        (messages, messageSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1024))
+        (messages, messageSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
+    }
+
+    deinit { messageSink.finish() }
+
+    private static var deviceName: String {
+        #if os(macOS)
+        Host.current().localizedName ?? "Mac"
+        #else
+        UIDevice.current.name
+        #endif
     }
 
     /// Connects and streams until the host ends it, the connection breaks or the task is
     /// cancelled. It throws in all three cases, and can be called again.
+    ///
+    /// A call while another one is running takes its place: the earlier one is cancelled.
     public func stream(from address: HostAddress) async throws {
-        guard !isRunning else { throw NearglassError.alreadyRunning }
-        isRunning = true
+        let previous = streaming
+        previous?.cancel()
+        let current = Task {
+            _ = await previous?.result
+            try Task.checkCancellation()
+            try await connectAndStream(from: address)
+        }
+        streaming = current
+        defer { if streaming == current { streaming = nil } }
+        try await withTaskCancellationHandler {
+            try await current.value
+        } onCancel: {
+            current.cancel()
+        }
+    }
+
+    private func connectAndStream(from address: HostAddress) async throws {
         state = .connecting
         defer {
-            isRunning = false
             link.withLock { $0 = nil }
             hostName = nil
             statistics = StreamStatistics()
@@ -95,10 +124,10 @@ public final class ScreenViewer {
         }
     }
 
-    /// Sends anything your app needs to the host, up to 1 MB less one byte, such as
+    /// Sends anything your app needs to the host, up to 65535 bytes, such as
     /// touches or commands. Works from any thread and keeps the order of the calls.
     public nonisolated func send(_ message: Data) throws {
-        guard message.count < Wire.maximumFromViewer else { throw NearglassError.messageTooLarge(message.count) }
+        guard message.count <= Wire.maximumAppMessage else { throw NearglassError.messageTooLarge(message.count) }
         guard let link = link.withLock({ $0 }) else { throw NearglassError.notConnected }
         link.send(.app(message))
     }

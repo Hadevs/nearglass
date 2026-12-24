@@ -1,0 +1,66 @@
+#if os(macOS)
+import AppKit
+import Nearglass
+import Testing
+
+/// The real ScreenCaptureKit, with a window of the test process. That needs no permission,
+/// but a window server, which machines without a session do not have.
+private let canCaptureOwnWindow: Bool = {
+    guard #available(macOS 14.4, *) else { return false }
+    return CGSessionCopyCurrentDictionary() != nil && CGMainDisplayID() != 0
+}()
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)), .serialized, .enabled(if: canCaptureOwnWindow, "needs a login session on macOS 14.4 or later"))
+struct ScreenSourceTests {
+    private func makeWindow(size: CGSize) -> NSWindow {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        // Behind everything else, so that a test run does not get in the way.
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        window.ignoresMouseEvents = true
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .systemTeal
+        window.orderFrontRegardless()
+        return window
+    }
+
+    @Test func ownWindowIsCapturedInItsSize() async throws {
+        let window = makeWindow(size: CGSize(width: 400, height: 300))
+        defer { window.close() }
+        let capture = try await ScreenSource.ownWindow(CGWindowID(window.windowNumber)).capture(CaptureOptions(maximumDimension: 200))
+        #expect(capture.framesPerSecond > 0)
+        for try await frame in capture.frames {
+            #expect(frame.pointSize == CGSize(width: 400, height: 300))
+            #expect(frame.pixelSize == PixelSize(width: 200, height: 150))
+            break
+        }
+    }
+
+    @Test func resizedWindowEndsTheCaptureAndTheNextOneHasTheNewSize() async throws {
+        let window = makeWindow(size: CGSize(width: 400, height: 300))
+        defer { window.close() }
+        let source = ScreenSource.ownWindow(CGWindowID(window.windowNumber))
+
+        var frames = 0
+        await #expect(throws: (any Error).self) {
+            for try await _ in try await source.capture(CaptureOptions()).frames {
+                frames += 1
+                if frames == 1 { window.setContentSize(CGSize(width: 300, height: 400)) }
+                window.backgroundColor = frames % 2 == 0 ? .systemTeal : .systemPink
+            }
+        }
+        #expect(frames > 0)
+        for try await frame in try await source.capture(CaptureOptions()).frames {
+            #expect(frame.pointSize == CGSize(width: 300, height: 400))
+            break
+        }
+    }
+
+    @Test func windowThatIsNotThereCannotBeCaptured() async {
+        await #expect(throws: NearglassError.nothingToCapture) {
+            _ = try await ScreenSource.ownWindow(0).capture(CaptureOptions())
+        }
+    }
+}
+#endif

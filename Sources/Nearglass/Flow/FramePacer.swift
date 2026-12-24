@@ -26,10 +26,11 @@ struct FramePacer {
         case inFlight(UInt32)
     }
 
-    private static let refinements = 6
+    /// Enough for a page of small text to become sharp at 4 Mbit/s. Once it is, they are
+    /// only a few hundred bytes each.
+    private static let refinements = 40
 
     private(set) var flow: FrameFlow
-    private(set) var skippedPictures = 0
     private var hasPicture = false
     /// The newest picture has not gone into the encoder yet.
     private var isPending = false
@@ -53,10 +54,8 @@ struct FramePacer {
         refinementsLeft = Self.refinements
         // Waiting for the encoder is no sign of a slow link.
         let isLinkFull = !flow.isOpen && picturesInEncoder == 0
-        let action = encodeIfPossible(at: now)
-        if action == .wait { skippedPictures += 1 }
-        if isLinkFull { hasSkipped = true }
-        return action
+        defer { if isLinkFull { hasSkipped = true } }
+        return encodeIfPossible(at: now)
     }
 
     mutating func keyframeRequested(at now: ContinuousClock.Instant) -> Action {
