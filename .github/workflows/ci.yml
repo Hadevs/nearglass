@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift --version
+      - run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - run: swift test --skip-build
+
+  apps:
+    name: iOS library and example apps
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Library for iOS
+        run: xcodebuild build -scheme Nearglass -destination 'generic/platform=iOS Simulator' -quiet
+      - name: Example host
+        run: xcodebuild build -project Examples/Examples.xcodeproj -scheme Host -destination 'generic/platform=macOS' -quiet
+      - name: Example viewer
+        run: xcodebuild build -project Examples/Examples.xcodeproj -scheme Viewer -destination 'generic/platform=iOS Simulator' -quiet

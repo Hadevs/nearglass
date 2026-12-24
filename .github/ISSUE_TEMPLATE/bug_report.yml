@@ -1,0 +1,35 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      description: Best of all with the example apps or a few lines of code.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: Nearglass 0.1.0, MacBook Air M3 with macOS 15.5, iPhone 15 with iOS 18.5
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Connection between the devices
+      placeholder: the same Wi-Fi, cable, VPN
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "On the Mac: log show --last 5m --info --predicate 'subsystem == \"nearglass\"'"
+      render: text
