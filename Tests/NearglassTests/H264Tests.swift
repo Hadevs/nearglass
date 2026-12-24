@@ -95,7 +95,7 @@ struct H264Tests {
         let bench = try Bench(firstID: .max - 1)
         var ids: [UInt32] = []
         for step in 0..<4 { ids.append(try await bench.encode(TestPicture.bars(Self.size, step: step)).id) }
-        #expect(ids == [.max - 1, .max, 0, 1])
+        #expect(ids == [UInt32.max - 1, UInt32.max, 0, 1])
     }
 
     @Test func samePictureCanBeEncodedAgain() async throws {

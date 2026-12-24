@@ -89,14 +89,23 @@ struct ScreenSourceTests {
         guard #available(macOS 14.4, *) else { return }
         let window = makeWindow(size: CGSize(width: 320, height: 240))
         defer { window.close() }
-        var filter: SCContentFilter?
-        while filter?.contentRect.isEmpty != false {
-            let content = try await SCShareableContent.currentProcess
-            filter = content.windows.first { $0.windowID == window.windowNumber }.map(SCContentFilter.init(desktopIndependentWindow:))
-        }
-        for try await frame in try await ScreenSource(#require(filter)).capture(CaptureOptions()).frames {
+        let filter = try await Self.filter(for: CGWindowID(window.windowNumber))
+        for try await frame in try await ScreenSource(filter).capture(CaptureOptions()).frames {
             #expect(frame.pointSize == CGSize(width: 320, height: 240))
             break
+        }
+    }
+
+    /// What the picker would hand over. A new window has no size for a moment.
+    @available(macOS 14.4, *)
+    private nonisolated static func filter(for id: CGWindowID) async throws -> sending SCContentFilter {
+        while true {
+            let content = try await SCShareableContent.currentProcess
+            if let window = content.windows.first(where: { $0.windowID == id }) {
+                let filter = SCContentFilter(desktopIndependentWindow: window)
+                if !filter.contentRect.isEmpty { return filter }
+            }
+            try await Task.sleep(for: .milliseconds(20))
         }
     }
 
