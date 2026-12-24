@@ -28,6 +28,8 @@ When the connection cannot keep up, a stream that sends every picture falls behi
 
 > [!NOTE]
 > This is version 0.1. The API and the protocol can still change, so use the same version on both ends.
+>
+> So far it has been tested on macOS 15, 26 and 27 and in the iOS 27 simulator, but not yet on a real iPhone or iPad, over Wi-Fi, or on macOS 14 and iOS 17. [Tell me](https://github.com/Hadevs/nearglass/issues) how it goes.
 
 ## Quick start
 
